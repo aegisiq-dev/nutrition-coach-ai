@@ -428,48 +428,89 @@ select {
 ================================ */
 .holdings-matrix {
   overflow: hidden;
-  background: #0c1220;
+  background: #0a0e17;
   border-radius: var(--radius-md);
-  border: 1px solid #1e293b;
+  border: 1px solid #1a2234;
 }
 
 .matrix-header {
   display: grid;
-  grid-template-columns: 100px 180px 140px 100px 80px 40px;
-  background: #0f172a;
-  border-bottom: 1px solid #1e293b;
+  grid-template-columns: 40px 100px 1fr 1fr 100px 100px 100px 120px 70px 50px;
+  background: linear-gradient(180deg, #0f1624 0%, #0c1220 100%);
+  border-bottom: 2px solid #1a2234;
   font-size: 0.7rem;
-  font-weight: 600;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   color: #64748b;
+}
+
+.matrix-header .matrix-cell {
+  padding: 16px 12px;
+  color: #94a3b8;
+  border-right: 1px solid #1a2234;
+}
+
+.matrix-header .matrix-cell:last-child {
+  border-right: none;
 }
 
 .matrix-footer {
   display: grid;
-  grid-template-columns: 100px 180px 140px 100px 80px 40px;
-  border-top: 1px solid #1e293b;
-  background: rgba(212, 175, 55, 0.03);
-  font-size: 0.75rem;
-  font-weight: 600;
+  grid-template-columns: 40px 100px 1fr 1fr 100px 100px 100px 120px 70px 50px;
+  border-top: 2px solid #1a2234;
+  background: linear-gradient(180deg, #111827 0%, #0c1220 100%);
+  font-size: 0.8rem;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--gold-500);
 }
 
+.matrix-footer .matrix-cell {
+  padding: 14px 12px;
+  border-right: 1px solid #1a2234;
+}
+
+.matrix-footer .matrix-cell:last-child {
+  border-right: none;
+}
+
 .matrix-body {
-  max-height: calc(100vh - 460px);
+  max-height: calc(100vh - 500px);
   min-height: 300px;
   overflow-y: auto;
+}
+
+/* Scrollbar styling */
+.matrix-body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.matrix-body::-webkit-scrollbar-track {
+  background: #0a0e17;
+}
+
+.matrix-body::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 3px;
+}
+
+.matrix-body::-webkit-scrollbar-thumb:hover {
+  background: #475569;
 }
 
 /* Main data row */
 .matrix-row {
   display: grid;
-  grid-template-columns: 100px 180px 140px 100px 80px 40px;
-  border-bottom: 1px solid #1e293b;
+  grid-template-columns: 40px 100px 1fr 1fr 100px 100px 100px 120px 70px 50px;
+  border-bottom: 1px solid #1a2234;
   transition: background var(--transition-fast);
   cursor: pointer;
+  background: #0a0e17;
+}
+
+.matrix-row:nth-child(odd) {
   background: #0c1220;
 }
 
@@ -479,6 +520,7 @@ select {
 
 .matrix-row.expanded {
   background: #111827;
+  border-left: 3px solid var(--gold-500);
 }
 
 .matrix-cell {
@@ -487,6 +529,11 @@ select {
   align-items: center;
   font-size: 0.85rem;
   color: #e2e8f0;
+  border-right: 1px solid rgba(26, 34, 52, 0.5);
+}
+
+.matrix-cell:last-child {
+  border-right: none;
 }
 
 .matrix-cell.expand-toggle {
@@ -497,7 +544,7 @@ select {
 .expand-icon {
   width: 16px;
   height: 16px;
-  color: #64748b;
+  color: var(--gold-500);
   transition: transform 0.2s ease, color 0.2s ease;
 }
 
@@ -514,46 +561,53 @@ select {
 
 .account-col {
   font-family: 'JetBrains Mono', monospace;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: 0.02em;
-  color: #94a3b8;
+  color: var(--gold-400);
   font-size: 0.8rem;
 }
 
 .name-col {
-  font-weight: 500;
+  font-weight: 600;
   color: #f1f5f9;
 }
 
-.stock-col,
+.common-col,
+.series-col,
 .total-col,
 .pct-col {
   justify-content: flex-end;
   font-variant-numeric: tabular-nums;
   font-family: 'JetBrains Mono', monospace;
+  font-size: 0.85rem;
 }
 
-.holdings-col {
-  font-weight: 500;
-  color: #e2e8f0;
+.common-col,
+.series-col {
+  color: #cbd5e1;
 }
 
 .total-col {
-  font-weight: 600;
+  font-weight: 700;
   color: #f1f5f9;
+  background: rgba(255, 255, 255, 0.02);
 }
 
 .pct-col {
   color: #64748b;
+  font-size: 0.8rem;
 }
 
 .address-col {
   color: #94a3b8;
   font-size: 0.8rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .actions-col {
-  justify-content: flex-end;
+  justify-content: center;
 }
 
 .actions-col .btn {
@@ -567,7 +621,7 @@ select {
 .actions-col .btn:hover {
   background: #1e293b;
   border-color: #334155;
-  color: #94a3b8;
+  color: var(--gold-500);
 }
 
 /* ===============================

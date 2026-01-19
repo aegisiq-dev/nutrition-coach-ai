@@ -142,124 +142,33 @@
 
         <!-- HEADER -->
         <div class="matrix-header">
-          <div class="matrix-cell account-col">ID</div>
-          <div class="matrix-cell name-col">Name</div>
-          <div class="matrix-cell address-col">Address</div>
-          <div class="matrix-cell holdings-col">Holdings</div>
-          <div class="matrix-cell actions-col">Actions</div>
           <div class="matrix-cell expand-toggle"></div>
+          <div class="matrix-cell account-col">Account #</div>
+          <div class="matrix-cell name-col">Shareholder Name</div>
+          <div class="matrix-cell address-col">Address</div>
+          <div class="matrix-cell common-col">Common</div>
+          <div class="matrix-cell series-col">Series A</div>
+          <div class="matrix-cell series-col">Series B</div>
+          <div class="matrix-cell total-col">Total Shares</div>
+          <div class="matrix-cell pct-col">%</div>
+          <div class="matrix-cell actions-col"></div>
         </div>
 
-        <!-- BODY -->
-        <div class="matrix-body" id="holdingsMatrixBody">
+        <!-- BODY - Populated by JS -->
+        <div class="matrix-body" id="holdingsMatrixBody"></div>
 
-          <!-- EXAMPLE ROW - Will be dynamically generated -->
-          <div class="matrix-row expanded" data-shareholder-id="12">
-            <div class="matrix-cell account-col">SH-0012</div>
-            <div class="matrix-cell name-col">Jane Holder</div>
-            <div class="matrix-cell address-col">101 Market St, Miami, FL</div>
-            <div class="matrix-cell holdings-col">1,500,000</div>
-            <div class="matrix-cell actions-col">
-              <button class="btn btn-sm btn-ghost" onclick="event.stopPropagation()">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <circle cx="12" cy="12" r="1"></circle>
-                  <circle cx="19" cy="12" r="1"></circle>
-                  <circle cx="5" cy="12" r="1"></circle>
-                </svg>
-              </button>
-            </div>
-            <div class="matrix-cell expand-toggle">
-              <svg class="expand-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="9 18 15 12 9 6"></polyline>
-              </svg>
-            </div>
-          </div>
-
-          <!-- EXPANDABLE HOLDINGS DETAIL -->
-          <div class="holdings-expand-panel open">
-            
-            <!-- Series A Preferred Section -->
-            <div class="holdings-section open">
-              <div class="holdings-section-header" onclick="toggleHoldingsSection(this)">
-                <div class="holdings-section-title">
-                  <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <polyline points="9 18 15 12 9 6"></polyline>
-                  </svg>
-                  <span class="holdings-section-name">Series A Preferred</span>
-                  <span class="holdings-section-shares">- 1,250,000 Shares</span>
-                </div>
-                <div class="holdings-section-actions">
-                  <button>...</button>
-                </div>
-              </div>
-              <table class="book-entries-table">
-                <thead>
-                  <tr>
-                    <th>Book Entry ID</th>
-                    <th>Shares</th>
-                    <th>Date</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td class="entry-id">BE-10021</td>
-                    <td class="shares-value">500,000</td>
-                    <td class="date-value">06/01/2025</td>
-                    <td><span class="status-badge active">Active</span></td>
-                  </tr>
-                  <tr>
-                    <td class="entry-id">BE-10088</td>
-                    <td class="shares-value">750,000</td>
-                    <td class="date-value">09/15/2025</td>
-                    <td><span class="status-badge active">Active</span></td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-
-            <!-- Common Stock Section -->
-            <div class="holdings-section">
-              <div class="holdings-section-header" onclick="toggleHoldingsSection(this)">
-                <div class="holdings-section-title">
-                  <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <polyline points="9 18 15 12 9 6"></polyline>
-                  </svg>
-                  <span class="holdings-section-name">Common Stock</span>
-                  <span class="holdings-section-shares">- 250,000 Shares</span>
-                </div>
-                <div class="holdings-section-actions">
-                  <button>...</button>
-                </div>
-              </div>
-              <table class="book-entries-table">
-                <thead>
-                  <tr>
-                    <th>Book Entry ID</th>
-                    <th>Shares</th>
-                    <th>Date</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td class="entry-id">BE-10021</td>
-                    <td class="shares-value">500,000</td>
-                    <td class="date-value">06/01/2025</td>
-                    <td><span class="status-badge active">Active</span></td>
-                  </tr>
-                  <tr>
-                    <td class="entry-id">BE-10688</td>
-                    <td class="shares-value">500,000</td>
-                    <td class="date-value">09/15/2025</td>
-                    <td><span class="status-badge active">Active</span></td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-
-          </div>
-
+        <!-- FOOTER TOTALS -->
+        <div class="matrix-footer" id="holdingsMatrixFooter">
+          <div class="matrix-cell expand-toggle"></div>
+          <div class="matrix-cell account-col"></div>
+          <div class="matrix-cell name-col">TOTALS</div>
+          <div class="matrix-cell address-col"></div>
+          <div class="matrix-cell common-col" id="footerCommon">0</div>
+          <div class="matrix-cell series-col" id="footerSeriesA">0</div>
+          <div class="matrix-cell series-col" id="footerSeriesB">0</div>
+          <div class="matrix-cell total-col" id="footerTotal">0</div>
+          <div class="matrix-cell pct-col">100%</div>
+          <div class="matrix-cell actions-col"></div>
         </div>
 
       </div>
