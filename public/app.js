@@ -162,24 +162,52 @@ function normalizeOwnership(rows) {
 
 /* ================= MATRIX - DARK EXECUTIVE ================= */
 
+// Demo shareholders data
+const demoShareholders = [
+  { id: 1, entity_id: 1, full_name: "Jane Holder", address: "101 Market St, Miami, FL", holdings: { common: 250000, seriesA: 1250000, seriesB: 0 }, total: 1500000 },
+  { id: 2, entity_id: 1, full_name: "John Smith", address: "450 Park Ave, New York, NY", holdings: { common: 500000, seriesA: 750000, seriesB: 250000 }, total: 1500000 },
+  { id: 3, entity_id: 1, full_name: "Acme Ventures LLC", address: "1 Embarcadero Center, San Francisco, CA", holdings: { common: 0, seriesA: 2000000, seriesB: 1000000 }, total: 3000000 },
+  { id: 4, entity_id: 1, full_name: "Sarah Chen", address: "888 Brannan St, San Francisco, CA", holdings: { common: 125000, seriesA: 375000, seriesB: 0 }, total: 500000 },
+  { id: 5, entity_id: 1, full_name: "Michael O'Brien", address: "225 Franklin St, Boston, MA", holdings: { common: 300000, seriesA: 0, seriesB: 200000 }, total: 500000 },
+  { id: 6, entity_id: 1, full_name: "Blue Horizon Partners", address: "2000 Avenue of Stars, Los Angeles, CA", holdings: { common: 0, seriesA: 1500000, seriesB: 500000 }, total: 2000000 },
+  { id: 7, entity_id: 1, full_name: "Emily Rodriguez", address: "1200 Brickell Ave, Miami, FL", holdings: { common: 175000, seriesA: 325000, seriesB: 0 }, total: 500000 },
+  { id: 8, entity_id: 1, full_name: "TechGrowth Capital", address: "3000 Sand Hill Rd, Menlo Park, CA", holdings: { common: 0, seriesA: 0, seriesB: 2500000 }, total: 2500000 }
+];
+
 function renderHoldingsMatrix() {
   const body = document.getElementById("holdingsMatrixBody");
   body.innerHTML = "";
 
-  const grandTotal = shareholders.reduce((a, b) => a + b.total, 0);
+  // Use demo data if no API data
+  const data = shareholders.length > 0 ? shareholders : demoShareholders;
+  const grandTotal = data.reduce((a, b) => a + b.total, 0);
+  const totalCommon = data.reduce((a, b) => a + b.holdings.common, 0);
+  const totalSeriesA = data.reduce((a, b) => a + b.holdings.seriesA, 0);
+  const totalSeriesB = data.reduce((a, b) => a + b.holdings.seriesB, 0);
 
-  shareholders.forEach((sh, index) => {
+  data.forEach((sh) => {
     // Main row
     const row = document.createElement("div");
     row.className = "matrix-row";
     row.dataset.shareholderId = sh.id;
     row.onclick = () => toggleRowExpand(sh.id);
 
+    const pct = grandTotal > 0 ? ((sh.total / grandTotal) * 100).toFixed(1) : 0;
+
     row.innerHTML = `
+      <div class="matrix-cell expand-toggle">
+        <svg class="expand-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="9 18 15 12 9 6"></polyline>
+        </svg>
+      </div>
       <div class="matrix-cell account-col">${accountNumber(sh.entity_id, sh.id)}</div>
       <div class="matrix-cell name-col">${sh.full_name}</div>
       <div class="matrix-cell address-col">${sh.address || '—'}</div>
-      <div class="matrix-cell holdings-col">${formatShares(sh.total)}</div>
+      <div class="matrix-cell common-col">${formatShares(sh.holdings.common)}</div>
+      <div class="matrix-cell series-col">${formatShares(sh.holdings.seriesA)}</div>
+      <div class="matrix-cell series-col">${formatShares(sh.holdings.seriesB)}</div>
+      <div class="matrix-cell total-col">${formatShares(sh.total)}</div>
+      <div class="matrix-cell pct-col">${pct}%</div>
       <div class="matrix-cell actions-col">
         <button class="btn btn-sm btn-ghost" onclick="event.stopPropagation(); openRowMenu(${sh.id})">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -188,11 +216,6 @@ function renderHoldingsMatrix() {
             <circle cx="5" cy="12" r="1"></circle>
           </svg>
         </button>
-      </div>
-      <div class="matrix-cell expand-toggle">
-        <svg class="expand-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <polyline points="9 18 15 12 9 6"></polyline>
-        </svg>
       </div>
     `;
     body.appendChild(row);
@@ -204,6 +227,23 @@ function renderHoldingsMatrix() {
     panel.innerHTML = buildHoldingsSections(sh);
     body.appendChild(panel);
   });
+
+  // Update footer totals
+  const footerCommon = document.getElementById("footerCommon");
+  const footerSeriesA = document.getElementById("footerSeriesA");
+  const footerSeriesB = document.getElementById("footerSeriesB");
+  const footerTotal = document.getElementById("footerTotal");
+  
+  if (footerCommon) footerCommon.textContent = formatShares(totalCommon);
+  if (footerSeriesA) footerSeriesA.textContent = formatShares(totalSeriesA);
+  if (footerSeriesB) footerSeriesB.textContent = formatShares(totalSeriesB);
+  if (footerTotal) footerTotal.textContent = formatShares(grandTotal);
+
+  // Update stats
+  if (data === demoShareholders) {
+    document.getElementById("totalShareholdersCount").textContent = data.length;
+    document.getElementById("totalSharesCount").textContent = formatShares(grandTotal);
+  }
 }
 
 function buildHoldingsSections(sh) {
