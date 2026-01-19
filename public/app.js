@@ -67,7 +67,16 @@ async function apiCall(action, params = {}, method = "GET", body) {
 document.addEventListener("DOMContentLoaded", async () => {
   await loadEntities();
   await loadStockTypes();
-  await loadOwnership();
+  
+  // Try to load from API, fallback to demo data
+  try {
+    await loadOwnership();
+  } catch (e) {
+    // Use demo data if API fails
+    shareholders = [];
+    renderHoldingsMatrix();
+    updateStats();
+  }
 
   document
     .getElementById("mobileMenuToggle")
@@ -445,11 +454,14 @@ function exportCSV() {
 /* ================= STATS ================= */
 
 function updateStats() {
-  totalShareholdersCount.textContent = shareholders.length;
-  totalSharesCount.textContent = shareholders.reduce(
-    (a, s) => a + s.total,
-    0
-  );
+  const data = shareholders.length > 0 ? shareholders : demoShareholders;
+  const total = data.reduce((a, s) => a + s.total, 0);
+  document.getElementById("totalShareholdersCount").textContent = data.length;
+  document.getElementById("totalSharesCount").textContent = formatShares(total);
+}
+
+function logout() {
+  alert("Logout not implemented");
 }
 
 function logout() {
