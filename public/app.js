@@ -13,7 +13,6 @@ const API_BASE_URL = isLocalDev
   ? "http://localhost:8888/api"
   : "/.netlify/functions";
 
-const API_URL = `${API_BASE_URL}/ledger`;
 const ID_OFFSET = 1000;
 
 /* ================= STATE ================= */
@@ -21,6 +20,7 @@ const ID_OFFSET = 1000;
 let shareholders = [];
 let entities = [];
 let stockTypes = [];
+let allSeries = []; // series for selected stock type
 
 /* ================= HELPERS ================= */
 
@@ -39,8 +39,8 @@ const formatDate = d =>
 
 /* ================= API ================= */
 
-async function apiCall(action, params = {}, method = "GET", body) {
-  const url = new URL(API_URL, window.location.origin);
+async function apiCall(endpoint, action, params = {}, method = "GET", body) {
+  const url = new URL(`${API_BASE_URL}/${endpoint}`, window.location.origin);
   url.searchParams.set("action", action);
 
   Object.entries(params).forEach(([k, v]) => {
@@ -49,24 +49,22 @@ async function apiCall(action, params = {}, method = "GET", body) {
     }
   });
 
-  // Retrieve token from localStorage
   const token = localStorage.getItem('auth_token');
 
   try {
     const res = await fetch(url.toString(), {
       method,
       headers: {
-        'Content-Type': body ? 'application/json' : 'application/json',
+        'Content-Type': 'application/json',
         ...(token ? { 'Authorization': `Bearer ${token}` } : {})
       },
       body: body ? JSON.stringify(body) : undefined
     });
 
-    // Auto-logout if 401
     if (res.status === 401) {
       console.warn("Unauthorized – logging out...");
       alert("Your session has expired. Please log in again.");
-	  logout(); // will redirect to login page
+      logout();
       return;
     }
 
@@ -87,60 +85,81 @@ async function apiCall(action, params = {}, method = "GET", body) {
 /* ================= INIT ================= */
 
 document.addEventListener("DOMContentLoaded", async () => {
-  await loadEntities();
-  await loadStockTypes();
-  
-  // Load header based on default selection
-  const selectedEntity = entityFilter.value; // "" = All
-  await loadEntityInfo(selectedEntity);
+  // Check auth
+  const token = localStorage.getItem('auth_token');
+  if (!token) {
+    window.location.href = 'login.html';
+    return;
+  }
 
- // Try to load from API, fallback to demo data
   try {
+    // Load reference data first
+    await Promise.all([
+      loadEntities(),
+      loadStockTypes()
+    ]);
+    
+    // Load initial entity header
+    const selectedEntity = document.getElementById("entityFilter").value;
+    await loadEntityInfo(selectedEntity);
+
+    // Load ownership data
     await loadOwnership();
   } catch (e) {
-    // Remove error to use demo data
-	console.error("Failed to load ownership:", e);
+    console.error("Initialization failed:", e);
     shareholders = [];
     renderHoldingsMatrix();
     updateStats();
   }
   
-  // Update header whenever entity filter changes
-  entityFilter.addEventListener("change", async () => {
-    const selectedId = entityFilter.value; // "" for All
+  // Event listeners
+  document.getElementById("entityFilter").addEventListener("change", async () => {
+    const selectedId = document.getElementById("entityFilter").value;
     await loadEntityInfo(selectedId);
-    await loadOwnership(); // reload ownership for the selected entity(s)
+    await loadOwnership();
   });
 
-  document
-    .getElementById("mobileMenuToggle")
-    ?.addEventListener("click", () =>
-      document.getElementById("mobileMenu").classList.toggle("hidden")
-    );
+  document.getElementById("mobileMenuToggle")?.addEventListener("click", () =>
+    document.getElementById("mobileMenu").classList.toggle("hidden")
+  );
 });
 
-/* ================= DATA ================= */
+/* ================= DATA LOADING ================= */
 
-// Fetch entities from backend and populate dropdowns
 async function loadEntities() {
   try {
-    // Call your API endpoint
-    const data = await apiCall("entities"); // assuming this hits /api/entities
+    const data = await apiCall("entities", "list");
 
     if (!data || !Array.isArray(data.entities)) {
       throw new Error("Invalid entities response");
     }
 
-    entities = data.entities; // store globally if needed
-
-    // Populate dropdowns
-    populateSelect("entityFilter", true); // filter dropdown
-    populateSelect("shareholderEntity");  // create shareholder modal
+    entities = data.entities;
+    populateEntityDropdowns();
   } catch (err) {
     console.error("Failed to load entities:", err);
-    entities = []; // fallback empty
-    populateSelect("entityFilter", true);
-    populateSelect("shareholderEntity");
+    entities = [];
+    populateEntityDropdowns();
+  }
+}
+
+function populateEntityDropdowns() {
+  // Main filter dropdown
+  const filterDropdown = document.getElementById("entityFilter");
+  if (filterDropdown) {
+    filterDropdown.innerHTML = `<option value="">All Entities</option>`;
+    entities.forEach(e => {
+      filterDropdown.innerHTML += `<option value="${e.id}">${e.name}</option>`;
+    });
+  }
+
+  // Create shareholder modal dropdown
+  const shareholderDropdown = document.getElementById("shareholderEntity");
+  if (shareholderDropdown) {
+    shareholderDropdown.innerHTML = `<option value="">Select Entity</option>`;
+    entities.forEach(e => {
+      shareholderDropdown.innerHTML += `<option value="${e.id}">${e.name}</option>`;
+    });
   }
 }
 
@@ -150,12 +169,18 @@ async function loadEntityInfo(entityId) {
     let entityDetails = "";
 
     if (entityId) {
-      // Load specific entity from API
-      const data = await apiCall("entity", { entity_id: entityId });
+      const data = await apiCall("entities", "get", { entityId });
       if (data.entity) {
         const entity = data.entity;
         entityName = entity.name;
-        entityDetails = `ID: ${entity.id} · ${entity.address}, ${entity.city}, ${entity.state}, ${entity.country} · Email: ${entity.email} · Tel: ${entity.phone}`;
+        const details = [];
+        if (entity.address) details.push(entity.address);
+        if (entity.city) details.push(entity.city);
+        if (entity.state) details.push(entity.state);
+        if (entity.country) details.push(entity.country);
+        if (entity.email) details.push(`Email: ${entity.email}`);
+        if (entity.phone) details.push(`Tel: ${entity.phone}`);
+        entityDetails = details.join(" · ");
       }
     }
 
@@ -169,73 +194,114 @@ async function loadEntityInfo(entityId) {
   }
 }
 
-// Populate select dropdown
-function populateSelect(selectId, includeAll = false) {
-  const dropdown = document.getElementById(selectId);
-  if (!dropdown) return;
-
-  // Clear existing options
-  dropdown.innerHTML = "";
-
-  // Optionally add "All Entities" for filter dropdown
-  if (includeAll) {
-    const allOption = document.createElement("option");
-    allOption.value = "";
-    allOption.textContent = "All Entities";
-    dropdown.appendChild(allOption);
-  }
-
-  // Add options from entities array
-  entities.forEach(e => {
-    const option = document.createElement("option");
-    option.value = e.id;
-    option.textContent = e.name;
-    dropdown.appendChild(option);
-  });
-}
-
 async function loadStockTypes() {
-  stockTypes = [
-    { type: "COMMON", supports_series: false },
-    { type: "PREFERRED", supports_series: true, series: ["A", "B"] }
-  ];
-  populateStockTypeSelects();
+  try {
+    // Get entity_id from user's token or use first entity
+    const entityId = entities.length > 0 ? entities[0].id : null;
+    
+    if (entityId) {
+      const data = await apiCall("stockTypes", "list-types", { entity_id: entityId });
+      
+      if (data && Array.isArray(data.stock_types)) {
+        stockTypes = data.stock_types;
+      }
+    }
+  } catch (err) {
+    console.error("Failed to load stock types:", err);
+    // Fallback to defaults
+    stockTypes = [];
+  }
+  
+  populateStockTypeDropdowns();
 }
 
-function populateSelect(id, all = false) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  el.innerHTML = all ? `<option value="">All</option>` : "";
-  entities.forEach(e => {
-    el.innerHTML += `<option value="${e.id}">${e.name}</option>`;
-  });
-}
-
-function populateStockTypeSelects() {
-  ["stockTypeFilter", "issueStockType", "transferStockType"].forEach(id => {
+function populateStockTypeDropdowns() {
+  const dropdownIds = ["stockTypeFilter", "issueStockType", "transferStockType"];
+  
+  dropdownIds.forEach(id => {
     const el = document.getElementById(id);
     if (!el) return;
-    el.innerHTML =
-      id === "stockTypeFilter"
-        ? `<option value="">All Stock Types</option>`
-        : `<option value="">Select Stock Type</option>`;
+    
+    el.innerHTML = id === "stockTypeFilter"
+      ? `<option value="">All Stock Types</option>`
+      : `<option value="">Select Stock Type</option>`;
+    
     stockTypes.forEach(s => {
-      el.innerHTML += `<option value="${s.type}">${s.type}</option>`;
+      el.innerHTML += `<option value="${s.stock_type}" data-supports-series="${s.supports_series}">${s.display_name || s.stock_type}</option>`;
     });
   });
 }
 
+async function loadSeriesForStockType(stockTypeId) {
+  if (!stockTypeId) {
+    allSeries = [];
+    populateSeriesDropdown();
+    return;
+  }
+
+  try {
+    const data = await apiCall("stockTypes", "list-series", { entity_stock_type_id: stockTypeId });
+    
+    if (data && Array.isArray(data.series)) {
+      allSeries = data.series.filter(s => s.is_active);
+    } else {
+      allSeries = [];
+    }
+  } catch (err) {
+    console.error("Failed to load series:", err);
+    allSeries = [];
+  }
+  
+  populateSeriesDropdown();
+}
+
+function populateSeriesDropdown() {
+  const seriesFilter = document.getElementById("seriesFilter");
+  if (!seriesFilter) return;
+  
+  seriesFilter.innerHTML = `<option value="">All Series</option>`;
+  allSeries.forEach(s => {
+    seriesFilter.innerHTML += `<option value="${s.series}">${s.series}</option>`;
+  });
+}
+
+function handleStockTypeChange() {
+  const stockTypeFilter = document.getElementById("stockTypeFilter");
+  const selectedValue = stockTypeFilter.value;
+  
+  // Find the selected stock type to get its ID and check if it supports series
+  const selectedType = stockTypes.find(s => s.stock_type === selectedValue);
+  
+  if (selectedType && selectedType.supports_series) {
+    loadSeriesForStockType(selectedType.id);
+    document.getElementById("seriesFilter").disabled = false;
+  } else {
+    allSeries = [];
+    populateSeriesDropdown();
+    document.getElementById("seriesFilter").value = "";
+    document.getElementById("seriesFilter").disabled = !selectedType?.supports_series;
+  }
+  
+  applyFilters();
+}
+
 async function loadOwnership() {
   const params = {
-    search: searchInput.value,
-    entity_id: entityFilter.value,
-    stock_type: stockTypeFilter.value,
-    series: seriesFilter.value,
-    status: statusFilter.value
+    search: document.getElementById("searchInput").value,
+    entity_id: document.getElementById("entityFilter").value,
+    stock_type: document.getElementById("stockTypeFilter").value,
+    series: document.getElementById("seriesFilter").value,
+    status: document.getElementById("statusFilter").value
   };
 
-  const data = await apiCall("ownership", params);
-  shareholders = normalizeOwnership(data.ownership || []);
+  try {
+    const data = await apiCall("ledger", "ownership", params);
+    shareholders = normalizeOwnership(data.ownership || []);
+  } catch (err) {
+    console.error("Failed to load ownership:", err);
+    shareholders = [];
+  }
+  
   renderHoldingsMatrix();
   updateStats();
 }
@@ -247,7 +313,7 @@ function normalizeOwnership(rows) {
     if (!map.has(r.shareholder_id)) {
       map.set(r.shareholder_id, {
         id: r.shareholder_id,
-        entity_id: 1,
+        entity_id: r.entity_id,
         full_name: r.full_name,
         address: r.address,
         holdings: { common: 0, seriesA: 0, seriesB: 0 },
@@ -270,26 +336,12 @@ function normalizeOwnership(rows) {
   return [...map.values()];
 }
 
-/* ================= MATRIX - DARK EXECUTIVE ================= */
-
-// Demo shareholders data
-const demoShareholders = [
-  { id: 1, entity_id: 1, full_name: "Jane Holder", address: "101 Market St, Miami, FL", holdings: { common: 250000, seriesA: 1250000, seriesB: 0 }, total: 1500000 },
-  { id: 2, entity_id: 1, full_name: "John Smith", address: "450 Park Ave, New York, NY", holdings: { common: 500000, seriesA: 750000, seriesB: 250000 }, total: 1500000 },
-  { id: 3, entity_id: 1, full_name: "Acme Ventures LLC", address: "1 Embarcadero Center, San Francisco, CA", holdings: { common: 0, seriesA: 2000000, seriesB: 1000000 }, total: 3000000 },
-  { id: 4, entity_id: 1, full_name: "Sarah Chen", address: "888 Brannan St, San Francisco, CA", holdings: { common: 125000, seriesA: 375000, seriesB: 0 }, total: 500000 },
-  { id: 5, entity_id: 1, full_name: "Michael O'Brien", address: "225 Franklin St, Boston, MA", holdings: { common: 300000, seriesA: 0, seriesB: 200000 }, total: 500000 },
-  { id: 6, entity_id: 1, full_name: "Blue Horizon Partners", address: "2000 Avenue of Stars, Los Angeles, CA", holdings: { common: 0, seriesA: 1500000, seriesB: 500000 }, total: 2000000 },
-  { id: 7, entity_id: 1, full_name: "Emily Rodriguez", address: "1200 Brickell Ave, Miami, FL", holdings: { common: 175000, seriesA: 325000, seriesB: 0 }, total: 500000 },
-  { id: 8, entity_id: 1, full_name: "TechGrowth Capital", address: "3000 Sand Hill Rd, Menlo Park, CA", holdings: { common: 0, seriesA: 0, seriesB: 2500000 }, total: 2500000 }
-];
+/* ================= HOLDINGS MATRIX ================= */
 
 function renderHoldingsMatrix() {
   const body = document.getElementById("holdingsMatrixBody");
   body.innerHTML = "";
 
-  // Use demo data if no API data
-  //const data = shareholders.length > 0 ? shareholders : demoShareholders;
   const data = shareholders;
   const grandTotal = data.reduce((a, b) => a + b.total, 0);
   const totalCommon = data.reduce((a, b) => a + b.holdings.common, 0);
@@ -297,7 +349,6 @@ function renderHoldingsMatrix() {
   const totalSeriesB = data.reduce((a, b) => a + b.holdings.seriesB, 0);
 
   data.forEach((sh) => {
-    // Main row
     const row = document.createElement("div");
     row.className = "matrix-row";
     row.dataset.shareholderId = sh.id;
@@ -349,12 +400,6 @@ function renderHoldingsMatrix() {
   if (footerSeriesA) footerSeriesA.textContent = formatShares(totalSeriesA);
   if (footerSeriesB) footerSeriesB.textContent = formatShares(totalSeriesB);
   if (footerTotal) footerTotal.textContent = formatShares(grandTotal);
-
-  // Update stats
-  if (data === demoShareholders) {
-    document.getElementById("totalShareholdersCount").textContent = data.length;
-    document.getElementById("totalSharesCount").textContent = formatShares(grandTotal);
-  }
 }
 
 function buildHoldingsSections(sh) {
@@ -434,26 +479,29 @@ function toggleHoldingsSection(header) {
 }
 
 function openRowMenu(shareholderId) {
-  // Placeholder for row actions menu
   console.log('Open menu for shareholder:', shareholderId);
 }
 
 /* ================= DRAWER ================= */
 
 function openDetailDrawerFor(sh) {
-  drawerName.textContent = sh.full_name;
-  drawerAddress.textContent = sh.address || "—";
+  document.getElementById("drawerName").textContent = sh.full_name;
+  document.getElementById("drawerAddress").textContent = sh.address || "—";
   document.querySelector(".drawer-sub").textContent =
     `Shareholder · ${accountNumber(sh.entity_id, sh.id)}`;
 
   renderDrawerHoldings(sh);
   loadDrawerEntries(sh.id);
 
+  const drawerTabs = document.querySelectorAll(".drawer-tab");
   switchDrawerTab("holdings", { currentTarget: drawerTabs[0] });
-  detailDrawer.classList.add("open");
+  document.getElementById("detailDrawer").classList.add("open");
 }
 
 function renderDrawerHoldings(sh) {
+  const drawerHoldings = document.getElementById("drawer-holdings");
+  if (!drawerHoldings) return;
+  
   drawerHoldings.innerHTML = `
     ${sh.holdings.seriesA ? section("Series A Preferred", sh.holdings.seriesA) : ""}
     ${sh.holdings.seriesB ? section("Series B Preferred", sh.holdings.seriesB) : ""}
@@ -468,51 +516,56 @@ const section = (t, s) => `
 `;
 
 async function loadDrawerEntries(id) {
+  const drawerEntries = document.getElementById("drawer-entries");
+  if (!drawerEntries) return;
+  
   drawerEntries.innerHTML = `<div class="empty-note">Loading…</div>`;
-  const data = await apiCall("transactions", { shareholder_id: id });
+  
+  try {
+    const data = await apiCall("ledger", "transactions", { shareholder_id: id });
 
-  if (!data.transactions?.length) {
-    drawerEntries.innerHTML = `<div class="empty-note">No entries</div>`;
-    return;
+    if (!data.transactions?.length) {
+      drawerEntries.innerHTML = `<div class="empty-note">No entries</div>`;
+      return;
+    }
+
+    drawerEntries.innerHTML = `
+      <table class="drawer-table">
+        <thead>
+          <tr><th>Book Entry</th><th>Shares</th><th>Date</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+          ${data.transactions
+            .map(
+              t => `
+            <tr>
+              <td>${bookEntryId(t.id)}</td>
+              <td>${t.shares.toLocaleString()}</td>
+              <td>${formatDate(t.transaction_date)}</td>
+              <td class="status-active">Active</td>
+            </tr>`
+            )
+            .join("")}
+        </tbody>
+      </table>`;
+  } catch (err) {
+    console.error("Failed to load drawer entries:", err);
+    drawerEntries.innerHTML = `<div class="empty-note">Failed to load entries</div>`;
   }
-
-  drawerEntries.innerHTML = `
-    <table class="drawer-table">
-      <thead>
-        <tr><th>Book Entry</th><th>Shares</th><th>Date</th><th>Status</th></tr>
-      </thead>
-      <tbody>
-        ${data.transactions
-          .map(
-            t => `
-          <tr>
-            <td>${bookEntryId(t.id)}</td>
-            <td>${t.shares.toLocaleString()}</td>
-            <td>${formatDate(t.transaction_date)}</td>
-            <td class="status-active">Active</td>
-          </tr>`
-          )
-          .join("")}
-      </tbody>
-    </table>`;
 }
 
 /* ================= UI ================= */
 
 function switchDrawerTab(tab, e) {
-  document
-    .querySelectorAll(".drawer-tab")
-    .forEach(t => t.classList.remove("active"));
-  document
-    .querySelectorAll(".drawer-panel")
-    .forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".drawer-tab").forEach(t => t.classList.remove("active"));
+  document.querySelectorAll(".drawer-panel").forEach(p => p.classList.remove("active"));
 
   document.getElementById(`drawer-${tab}`).classList.add("active");
   e.currentTarget.classList.add("active");
 }
 
 function closeDrawer() {
-  detailDrawer.classList.remove("open");
+  document.getElementById("detailDrawer").classList.remove("open");
 }
 
 function applyFilters() {
@@ -520,12 +573,16 @@ function applyFilters() {
 }
 
 function resetFilters() {
-  searchInput.value =
-    entityFilter.value =
-    stockTypeFilter.value =
-    seriesFilter.value =
-    statusFilter.value =
-      "";
+  document.getElementById("searchInput").value = "";
+  document.getElementById("entityFilter").value = "";
+  document.getElementById("stockTypeFilter").value = "";
+  document.getElementById("seriesFilter").value = "";
+  document.getElementById("seriesFilter").disabled = true;
+  document.getElementById("statusFilter").value = "";
+  
+  allSeries = [];
+  populateSeriesDropdown();
+  loadEntityInfo("");
   loadOwnership();
 }
 
@@ -533,7 +590,7 @@ function exportCSV() {
   const total = shareholders.reduce((a, s) => a + s.total, 0);
   const rows = shareholders.map(s => [
     accountNumber(s.entity_id, s.id),
-    s.full_name,
+    `"${s.full_name}"`,
     s.holdings.common,
     s.holdings.seriesA,
     s.holdings.seriesB,
@@ -549,25 +606,73 @@ function exportCSV() {
   const blob = new Blob([csv], { type: "text/csv" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = "holdings-matrix.csv";
+  a.download = `holdings-matrix-${new Date().toISOString().split('T')[0]}.csv`;
   a.click();
 }
 
 /* ================= STATS ================= */
 
 function updateStats() {
-  //const data = shareholders.length > 0 ? shareholders : demoShareholders;
   const data = shareholders;
   const total = data.reduce((a, s) => a + s.total, 0);
   document.getElementById("totalShareholdersCount").textContent = data.length;
   document.getElementById("totalSharesCount").textContent = formatShares(total);
 }
 
+/* ================= MODALS ================= */
+
+function openCreateShareholderModal() {
+  document.getElementById("createShareholderModal").classList.add("open");
+}
+
+function closeModal(modalId) {
+  document.getElementById(modalId).classList.remove("open");
+}
+
+async function submitCreateShareholder(event) {
+  event.preventDefault();
+  
+  const body = {
+    full_name: document.getElementById("shareholderName").value,
+    email: document.getElementById("shareholderEmail").value,
+    tax_id: document.getElementById("shareholderTaxId").value,
+    address: document.getElementById("shareholderAddress").value,
+    entity_id: document.getElementById("shareholderEntity").value,
+    shareholder_type: document.getElementById("shareholderType").value
+  };
+
+  try {
+    await apiCall("ledger", "create-shareholder", {}, "POST", body);
+    closeModal("createShareholderModal");
+    document.getElementById("createShareholderForm").reset();
+    await loadOwnership();
+    showToast("Shareholder created successfully", "success");
+  } catch (err) {
+    console.error("Failed to create shareholder:", err);
+    showToast("Failed to create shareholder", "error");
+  }
+}
+
+function showToast(message, type = "info") {
+  const container = document.getElementById("toastContainer");
+  if (!container) return;
+  
+  const toast = document.createElement("div");
+  toast.className = `toast toast-${type}`;
+  toast.textContent = message;
+  container.appendChild(toast);
+  
+  setTimeout(() => toast.remove(), 3000);
+}
+
+/* ================= AUTH ================= */
+
 function logout() {
-  // Clear auth data from localStorage
   localStorage.removeItem('auth_token');
   localStorage.removeItem('user');
-  
-  // Redirect to login page
   window.location.href = 'login.html';
+}
+
+function scrollToTop() {
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
