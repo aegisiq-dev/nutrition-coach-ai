@@ -21,6 +21,31 @@ let shareholders = [];
 let entities = [];
 let stockTypes = [];
 let allSeries = []; // series for selected stock type
+let currentUser = null; // logged in user
+
+/* ================= USER HELPERS ================= */
+
+function getCurrentUser() {
+  if (currentUser) return currentUser;
+  const userStr = localStorage.getItem('user');
+  if (!userStr) return null;
+  try {
+    currentUser = JSON.parse(userStr);
+    return currentUser;
+  } catch {
+    return null;
+  }
+}
+
+function isSuperAdmin() {
+  const user = getCurrentUser();
+  return user && user.role === 'SUPER_ADMIN';
+}
+
+function getUserEntityId() {
+  const user = getCurrentUser();
+  return user ? user.entity_id : null;
+}
 
 /* ================= HELPERS ================= */
 
@@ -92,15 +117,31 @@ document.addEventListener("DOMContentLoaded", async () => {
     return;
   }
 
+  const user = getCurrentUser();
+  if (!user) {
+    window.location.href = 'login.html';
+    return;
+  }
+
   try {
+    // Setup UI based on user role
+    setupRoleBasedUI(user);
+    
     // Load reference data first
     await Promise.all([
       loadEntities(),
       loadStockTypes()
     ]);
     
+    // Set initial entity filter based on role
+    const entityFilter = document.getElementById("entityFilter");
+    if (!isSuperAdmin() && user.entity_id) {
+      // Non-super admins: set their entity and disable filter
+      entityFilter.value = user.entity_id;
+    }
+    
     // Load initial entity header
-    const selectedEntity = document.getElementById("entityFilter").value;
+    const selectedEntity = entityFilter.value || (isSuperAdmin() ? "" : user.entity_id);
     await loadEntityInfo(selectedEntity);
 
     // Load ownership data
@@ -123,6 +164,33 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.getElementById("mobileMenu").classList.toggle("hidden")
   );
 });
+
+/* ================= ROLE-BASED UI ================= */
+
+function setupRoleBasedUI(user) {
+  const entityFilterContainer = document.getElementById('entityFilter')?.closest('.filter-group') 
+    || document.getElementById('entityFilter')?.parentElement;
+  const entityFilterEl = document.getElementById('entityFilter');
+  
+  // Display user info in header
+  const userInfoEl = document.getElementById('userInfo');
+  if (userInfoEl) {
+    userInfoEl.textContent = `${user.full_name || user.email} (${user.role.replace(/_/g, ' ')})`;
+  }
+  
+  if (isSuperAdmin()) {
+    // Super admin can see and use entity filter
+    if (entityFilterEl) {
+      entityFilterEl.style.display = 'block';
+      entityFilterEl.disabled = false;
+    }
+  } else {
+    // Non-super admins: hide entity filter completely
+    if (entityFilterEl) {
+      entityFilterEl.style.display = 'none';
+    }
+  }
+}
 
 /* ================= DATA LOADING ================= */
 
@@ -293,9 +361,18 @@ function handleStockTypeChange() {
 }
 
 async function loadOwnership() {
+  const user = getCurrentUser();
+  
+  // Determine entity_id based on role
+  let entityId = document.getElementById("entityFilter").value;
+  if (!isSuperAdmin() && user?.entity_id) {
+    // Non-super admins can only see their entity's data
+    entityId = user.entity_id;
+  }
+  
   const params = {
     search: document.getElementById("searchInput").value,
-    entity_id: document.getElementById("entityFilter").value,
+    entity_id: entityId,
     stock_type: document.getElementById("stockTypeFilter").value,
     series: document.getElementById("seriesFilter").value,
     status: document.getElementById("statusFilter").value
@@ -580,16 +657,25 @@ function applyFilters() {
 }
 
 function resetFilters() {
+  const user = getCurrentUser();
+  
   document.getElementById("searchInput").value = "";
-  document.getElementById("entityFilter").value = "";
   document.getElementById("stockTypeFilter").value = "";
   document.getElementById("seriesFilter").value = "";
   document.getElementById("seriesFilter").disabled = true;
   document.getElementById("statusFilter").value = "";
   
+  // Only reset entity filter for super admins
+  if (isSuperAdmin()) {
+    document.getElementById("entityFilter").value = "";
+    loadEntityInfo("");
+  } else if (user?.entity_id) {
+    document.getElementById("entityFilter").value = user.entity_id;
+    loadEntityInfo(user.entity_id);
+  }
+  
   allSeries = [];
   populateSeriesDropdown();
-  loadEntityInfo("");
   loadOwnership();
 }
 
