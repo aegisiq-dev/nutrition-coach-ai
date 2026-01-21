@@ -174,10 +174,17 @@ async function loadEntityInfo(entityId) {
         const entity = data.entity;
         entityName = entity.name;
         const details = [];
-        if (entity.address) details.push(entity.address);
-        if (entity.city) details.push(entity.city);
-        if (entity.state) details.push(entity.state);
-        if (entity.country) details.push(entity.country);
+        details.push(`ID: ${entity.id}`);
+        
+        // Build address string
+        const addressParts = [];
+        if (entity.address) addressParts.push(entity.address);
+        if (entity.city) addressParts.push(entity.city);
+        if (entity.state) addressParts.push(entity.state);
+        if (entity.zip_code) addressParts.push(entity.zip_code);
+        if (entity.country) addressParts.push(entity.country);
+        if (addressParts.length) details.push(addressParts.join(", "));
+        
         if (entity.email) details.push(`Email: ${entity.email}`);
         if (entity.phone) details.push(`Tel: ${entity.phone}`);
         entityDetails = details.join(" · ");
