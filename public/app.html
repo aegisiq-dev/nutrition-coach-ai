@@ -63,13 +63,9 @@
       <!-- Page Header -->
       <div class="page-header">
         <div class="page-header-text">
-          <h1 class="app-title">
-            Holdings <span class="text-gold">Matrix</span>
-          </h1>
-          <p class="app-subtitle">
-            Entity-scoped, auditable ownership records
-          </p>
-        </div>
+			<h1 class="app-title" id="entityName"></h1>
+			<p class="app-subtitle" id="entityDetails"></p>
+		</div>
         <div class="page-header-stats">
           <div class="stat-badge">
             <span class="stat-label">Total Shareholders</span>
@@ -182,16 +178,14 @@
       <div class="drawer-profile">
         <div class="avatar">JH</div>
         <div>
-          <div class="drawer-name" id="drawerName">Jane Holder</div>
-          <div class="drawer-sub">Shareholder · SH-0012</div>
+          <div class="drawer-name" id="drawerName"></div>
+          <div class="drawer-sub"></div>
         </div>
       </div>
 
       <div class="drawer-meta">
         <div class="meta-label">Address</div>
-        <div class="meta-value" id="drawerAddress">
-          101 Market St, Miami, FL
-        </div>
+        <div class="meta-value" id="drawerAddress"></div>
       </div>
 
       <nav class="drawer-nav">
@@ -210,9 +204,7 @@
       <!-- HOLDINGS -->
       <div class="drawer-panel active" id="drawer-holdings">
         <div class="drawer-section">
-          <div class="section-title">
-            Series A Preferred – 1,250,000 Shares
-          </div>
+          <div class="section-title"></div>
           <table class="drawer-table">
             <thead>
               <tr>
@@ -223,18 +215,6 @@
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td>BE-10021</td>
-                <td>500,000</td>
-                <td>06/01/2025</td>
-                <td class="status-active">Active</td>
-              </tr>
-              <tr>
-                <td>BE-10088</td>
-                <td>750,000</td>
-                <td>09/15/2025</td>
-                <td class="status-active">Active</td>
-              </tr>
             </tbody>
           </table>
         </div>

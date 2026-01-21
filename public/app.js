@@ -49,17 +49,39 @@ async function apiCall(action, params = {}, method = "GET", body) {
     }
   });
 
-  const res = await fetch(url.toString(), {
-    method,
-    credentials: "include",
-    headers: body ? { "Content-Type": "application/json" } : {},
-    body: body ? JSON.stringify(body) : undefined
-  });
+  // Retrieve token from localStorage
+  const token = localStorage.getItem('auth_token');
 
-  if (!res.ok) throw new Error("API Error");
-  const data = await res.json();
-  if (!data.success) throw new Error(data.error);
-  return data;
+  try {
+    const res = await fetch(url.toString(), {
+      method,
+      headers: {
+        'Content-Type': body ? 'application/json' : 'application/json',
+        ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+      },
+      body: body ? JSON.stringify(body) : undefined
+    });
+
+    // Auto-logout if 401
+    if (res.status === 401) {
+      console.warn("Unauthorized – logging out...");
+      alert("Your session has expired. Please log in again.");
+	  logout(); // will redirect to login page
+      return;
+    }
+
+    if (!res.ok) {
+      throw new Error(`API Error: ${res.status}`);
+    }
+
+    const data = await res.json();
+    if (!data.success) throw new Error(data.error);
+    return data;
+
+  } catch (err) {
+    console.error("API call failed:", err);
+    throw err;
+  }
 }
 
 /* ================= INIT ================= */
@@ -68,15 +90,27 @@ document.addEventListener("DOMContentLoaded", async () => {
   await loadEntities();
   await loadStockTypes();
   
-  // Try to load from API, fallback to demo data
+  // Load header based on default selection
+  const selectedEntity = entityFilter.value; // "" = All
+  await loadEntityInfo(selectedEntity);
+
+ // Try to load from API, fallback to demo data
   try {
     await loadOwnership();
   } catch (e) {
-    // Use demo data if API fails
+    // Remove error to use demo data
+	console.error("Failed to load ownership:", e);
     shareholders = [];
     renderHoldingsMatrix();
     updateStats();
   }
+  
+  // Update header whenever entity filter changes
+  entityFilter.addEventListener("change", async () => {
+    const selectedId = entityFilter.value; // "" for All
+    await loadEntityInfo(selectedId);
+    await loadOwnership(); // reload ownership for the selected entity(s)
+  });
 
   document
     .getElementById("mobileMenuToggle")
@@ -87,10 +121,77 @@ document.addEventListener("DOMContentLoaded", async () => {
 
 /* ================= DATA ================= */
 
+// Fetch entities from backend and populate dropdowns
 async function loadEntities() {
-  entities = [{ id: 1, name: "AegisIQ Corp" }];
-  populateSelect("entityFilter", true);
-  populateSelect("shareholderEntity");
+  try {
+    // Call your API endpoint
+    const data = await apiCall("entities"); // assuming this hits /api/entities
+
+    if (!data || !Array.isArray(data.entities)) {
+      throw new Error("Invalid entities response");
+    }
+
+    entities = data.entities; // store globally if needed
+
+    // Populate dropdowns
+    populateSelect("entityFilter", true); // filter dropdown
+    populateSelect("shareholderEntity");  // create shareholder modal
+  } catch (err) {
+    console.error("Failed to load entities:", err);
+    entities = []; // fallback empty
+    populateSelect("entityFilter", true);
+    populateSelect("shareholderEntity");
+  }
+}
+
+async function loadEntityInfo(entityId) {
+  try {
+    let entityName = "All Entities";
+    let entityDetails = "";
+
+    if (entityId) {
+      // Load specific entity from API
+      const data = await apiCall("entity", { entity_id: entityId });
+      if (data.entity) {
+        const entity = data.entity;
+        entityName = entity.name;
+        entityDetails = `ID: ${entity.id} · ${entity.address}, ${entity.city}, ${entity.state}, ${entity.country} · Email: ${entity.email} · Tel: ${entity.phone}`;
+      }
+    }
+
+    document.getElementById("entityName").textContent = entityName;
+    document.getElementById("entityDetails").textContent = entityDetails;
+
+  } catch (err) {
+    console.error("Failed to load entity info:", err);
+    document.getElementById("entityName").textContent = "Entities not found";
+    document.getElementById("entityDetails").textContent = "";
+  }
+}
+
+// Populate select dropdown
+function populateSelect(selectId, includeAll = false) {
+  const dropdown = document.getElementById(selectId);
+  if (!dropdown) return;
+
+  // Clear existing options
+  dropdown.innerHTML = "";
+
+  // Optionally add "All Entities" for filter dropdown
+  if (includeAll) {
+    const allOption = document.createElement("option");
+    allOption.value = "";
+    allOption.textContent = "All Entities";
+    dropdown.appendChild(allOption);
+  }
+
+  // Add options from entities array
+  entities.forEach(e => {
+    const option = document.createElement("option");
+    option.value = e.id;
+    option.textContent = e.name;
+    dropdown.appendChild(option);
+  });
 }
 
 async function loadStockTypes() {
@@ -188,7 +289,8 @@ function renderHoldingsMatrix() {
   body.innerHTML = "";
 
   // Use demo data if no API data
-  const data = shareholders.length > 0 ? shareholders : demoShareholders;
+  //const data = shareholders.length > 0 ? shareholders : demoShareholders;
+  const data = shareholders;
   const grandTotal = data.reduce((a, b) => a + b.total, 0);
   const totalCommon = data.reduce((a, b) => a + b.holdings.common, 0);
   const totalSeriesA = data.reduce((a, b) => a + b.holdings.seriesA, 0);
@@ -454,7 +556,8 @@ function exportCSV() {
 /* ================= STATS ================= */
 
 function updateStats() {
-  const data = shareholders.length > 0 ? shareholders : demoShareholders;
+  //const data = shareholders.length > 0 ? shareholders : demoShareholders;
+  const data = shareholders;
   const total = data.reduce((a, s) => a + s.total, 0);
   document.getElementById("totalShareholdersCount").textContent = data.length;
   document.getElementById("totalSharesCount").textContent = formatShares(total);
