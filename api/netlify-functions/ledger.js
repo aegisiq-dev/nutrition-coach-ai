@@ -41,6 +41,66 @@ exports.handler = async (event) => {
     }
 
     return json(405, { success: false, error: 'Method not allowed' });
+	
+	/* ================= OWNERSHIP ================= */
+
+    if (action === "ownership") {
+      const result = await query(`
+        SELECT
+          sh.id AS shareholder_id,
+          sh.entity_id,
+          sh.full_name,
+          sh.address,
+          h.stock_type,
+          h.series,
+          h.current_shares
+        FROM v_current_holdings h
+        JOIN shareholders sh
+          ON sh.id = h.shareholder_id
+        WHERE sh.is_active = true
+        ORDER BY sh.full_name
+      `);
+
+      return json(200, {
+        success: true,
+        ownership: result.rows
+      });
+    }
+
+    /* ================= TRANSACTIONS ================= */
+
+    if (action === "transactions") {
+      const { shareholder_id } = event.queryStringParameters;
+
+      const result = await query(
+        `
+        SELECT
+          id,
+          shares,
+          transaction_date
+        FROM share_transactions
+        WHERE shareholder_id = $1
+        ORDER BY transaction_date DESC
+        `,
+        [shareholder_id]
+      );
+
+      return json(200, {
+        success: true,
+        transactions: result.rows
+      });
+    }
+
+    return json(400, { success: false, error: "Invalid action" });
+	
+	if (action === "entity") {
+		const entityId = Number(params.entity_id);
+		const entity = await query(
+		"SELECT id, name, address, city, state, country, email, phone FROM entities WHERE id = $1",
+		[entityId]
+		);
+		return json(200, { success: true, entity: entity[0] });
+	}	
   } catch (e) {
     console.error('LEDGER ERROR:', e);
     return json(500, { success: false, error: 'Server error: ' + e.message });
