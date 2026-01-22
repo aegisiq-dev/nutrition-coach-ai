@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AegisIQ Stock Ledger</title>
+  <meta name="description" content="Enterprise stock ledger management system with role-based access control" />
 
   <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -103,12 +104,17 @@
       <div class="filters-container card dark-bg">
         <div class="filter-group">
           <input type="text" id="searchInput" placeholder="Search ID or name..." oninput="applyFilters()" />
-          <select id="entityFilter" onchange="applyFilters()"><option value="">All Entities</option></select>
-          <select id="stockTypeFilter" onchange="handleStockTypeChange()">
-            <!-- Populated dynamically from DB via app.js -->
+          <select id="entityFilter" onchange="applyFilters()">
+            <option value="">All Entities</option>
+            <!-- Populated from DB - only visible to SUPER_ADMIN -->
           </select>
-          <select id="seriesFilter" onchange="applyFilters()">
-            <!-- Populated dynamically from DB via app.js -->
+          <select id="stockTypeFilter" onchange="handleStockTypeChange()">
+            <option value="">All Stock Types</option>
+            <!-- Populated dynamically from entity_stock_types -->
+          </select>
+          <select id="seriesFilter" onchange="applyFilters()" disabled>
+            <option value="">All Series</option>
+            <!-- Populated dynamically from entity_stock_series -->
           </select>
           <select id="statusFilter" onchange="applyFilters()">
             <option value="">All Status</option>
@@ -124,25 +130,36 @@
         </div>
       </div>
 
-      <!-- ================= HOLDINGS MATRIX ================= -->
+      <!-- ================= HOLDINGS MATRIX (Dynamic Grid) ================= -->
       <div class="card holdings-matrix dark-bg">
+        <!-- Header - rendered dynamically from stock types + series -->
         <div class="matrix-header gold-text" id="matrixHeader">
           <div class="matrix-cell account-col">Account #</div>
           <div class="matrix-cell name-col">Shareholder Name</div>
           <div class="matrix-cell address-col">Address</div>
-          <!-- Stock types and series rendered dynamically -->
+          <!-- Stock type/series columns inserted by JS -->
+          <div class="matrix-cell total-col">Total</div>
+          <div class="matrix-cell pct-col">%</div>
+          <div class="matrix-cell actions-col">Actions</div>
         </div>
 
-        <div class="matrix-body" id="holdingsMatrixBody"></div>
+        <!-- Body - shareholder rows rendered dynamically -->
+        <div class="matrix-body" id="holdingsMatrixBody">
+          <div class="matrix-row loading-row">
+            <div class="matrix-cell" style="grid-column: 1 / -1; text-align: center; padding: 40px;">
+              Loading ownership data...
+            </div>
+          </div>
+        </div>
 
+        <!-- Footer - totals rendered dynamically -->
         <div class="matrix-footer gold-text" id="matrixFooter">
-          <div class="matrix-cell name-col">TOTALS</div>
-          <!-- Footer totals rendered dynamically -->
+          <div class="matrix-cell account-col"></div>
+          <div class="matrix-cell name-col"><strong>TOTALS</strong></div>
+          <div class="matrix-cell address-col"></div>
+          <!-- Column totals inserted by JS -->
         </div>
       </div>
-
-      <!-- ================= DRAWERS & MODALS ================= -->
-      <!-- Keep your existing modal HTML as-is -->
 
     </div>
   </section>
@@ -160,7 +177,7 @@
   </div>
 </footer>
 
-<script src="ledger.js"></script>
+<!-- App Script - handles all dynamic behavior -->
 <script src="app.js"></script>
 </body>
 </html>
