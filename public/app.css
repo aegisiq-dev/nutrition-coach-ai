@@ -561,17 +561,23 @@ select {
 
 /* ===============================
    Holdings Matrix Grid - Dark Executive Style
+   Dynamic columns based on stock types + series
 ================================ */
 .holdings-matrix {
-  overflow: hidden;
+  overflow-x: auto;
   background: #0a0e17;
   border-radius: var(--radius-md);
   border: 1px solid #1a2234;
 }
 
+.matrix-header,
+.matrix-footer,
+.matrix-row {
+  display: flex;
+  min-width: fit-content;
+}
+
 .matrix-header {
-  display: grid;
-  grid-template-columns: 40px 100px 1fr 1fr 100px 100px 100px 120px 70px 50px;
   background: linear-gradient(180deg, #0f1624 0%, #0c1220 100%);
   border-bottom: 2px solid #1a2234;
   font-size: 0.7rem;
@@ -579,6 +585,9 @@ select {
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: #64748b;
+  position: sticky;
+  top: 0;
+  z-index: 10;
 }
 
 .matrix-header .matrix-cell {
@@ -592,8 +601,6 @@ select {
 }
 
 .matrix-footer {
-  display: grid;
-  grid-template-columns: 40px 100px 1fr 1fr 100px 100px 100px 120px 70px 50px;
   border-top: 2px solid #1a2234;
   background: linear-gradient(180deg, #111827 0%, #0c1220 100%);
   font-size: 0.8rem;
@@ -601,6 +608,8 @@ select {
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--gold-500);
+  position: sticky;
+  bottom: 0;
 }
 
 .matrix-footer .matrix-cell {
@@ -638,16 +647,18 @@ select {
 
 /* Main data row */
 .matrix-row {
-  display: grid;
-  grid-template-columns: 40px 100px 1fr 1fr 100px 100px 100px 120px 70px 50px;
   border-bottom: 1px solid #1a2234;
   transition: background var(--transition-fast);
   cursor: pointer;
   background: #0a0e17;
 }
 
-.matrix-row:nth-child(odd) {
+.matrix-row.odd {
   background: #0c1220;
+}
+
+.matrix-row.even {
+  background: #0a0e17;
 }
 
 .matrix-row:hover {
@@ -659,6 +670,7 @@ select {
   border-left: 3px solid var(--gold-500);
 }
 
+/* Matrix cell base styles */
 .matrix-cell {
   padding: 14px 12px;
   display: flex;
@@ -666,36 +678,17 @@ select {
   font-size: 0.85rem;
   color: #e2e8f0;
   border-right: 1px solid rgba(26, 34, 52, 0.5);
+  flex-shrink: 0;
 }
 
 .matrix-cell:last-child {
   border-right: none;
 }
 
-.matrix-cell.expand-toggle {
-  justify-content: center;
-  padding: 14px 8px;
-}
-
-.expand-icon {
-  width: 16px;
-  height: 16px;
-  color: var(--gold-500);
-  transition: transform 0.2s ease, color 0.2s ease;
-}
-
-.matrix-row.expanded .expand-icon {
-  transform: rotate(90deg);
-  color: var(--gold-500);
-}
-
-.sticky-col {
-  position: sticky;
-  left: 0;
-  background: inherit;
-}
-
+/* Fixed column widths */
 .account-col {
+  width: 100px;
+  min-width: 100px;
   font-family: 'JetBrains Mono', monospace;
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -704,22 +697,52 @@ select {
 }
 
 .name-col {
+  width: 180px;
+  min-width: 180px;
   font-weight: 600;
   color: #f1f5f9;
 }
 
-.common-col,
-.series-col,
-.total-col,
-.pct-col {
+.shares-col {
+  width: 100px;
+  min-width: 100px;
   justify-content: flex-end;
   font-variant-numeric: tabular-nums;
   font-family: 'JetBrains Mono', monospace;
   font-size: 0.85rem;
+  color: #cbd5e1;
+}
+
+.total-col {
+  width: 100px;
+  min-width: 100px;
+  justify-content: flex-end;
+  font-variant-numeric: tabular-nums;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #f1f5f9;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.pct-col {
+  width: 70px;
+  min-width: 70px;
+  justify-content: flex-end;
+  font-variant-numeric: tabular-nums;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.8rem;
+  color: #64748b;
 }
 
 .common-col,
 .series-col {
+  width: 100px;
+  min-width: 100px;
+  justify-content: flex-end;
+  font-variant-numeric: tabular-nums;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.85rem;
   color: #cbd5e1;
 }
 
@@ -740,21 +763,30 @@ select {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  max-width: 200px;
 }
 
 .actions-col {
   justify-content: center;
+  gap: 4px;
 }
 
-.actions-col .btn {
+.actions-col .btn,
+.btn-icon {
   background: transparent;
   border: 1px solid transparent;
   color: #64748b;
   padding: 6px;
   border-radius: 4px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all var(--transition-fast);
 }
 
-.actions-col .btn:hover {
+.actions-col .btn:hover,
+.btn-icon:hover {
   background: #1e293b;
   border-color: #334155;
   color: var(--gold-500);
