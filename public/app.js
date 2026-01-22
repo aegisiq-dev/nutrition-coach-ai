@@ -1,6 +1,7 @@
 /**
  * AegisIQ Stock Ledger – Unified Frontend Controller
  * Database-driven grid with dynamic columns from entity_stock_types + entity_stock_series
+ * Two-pane detail drawer with expandable holdings
  * Role-based access control
  */
 
@@ -20,9 +21,11 @@ const state = {
   stockTypes: [],
   stockSeries: [],
   gridColumns: [],
+  visibleColumns: [], // Columns that have data (for hiding empty columns)
   gridData: [],
   columnTotals: {},
   grandTotal: 0,
+  expandedRows: new Set(),
   filters: {
     entityId: null,
     stockTypeId: null,
@@ -108,6 +111,7 @@ async function initApp() {
   // Update UI with user info
   updateUserDisplay();
   setupRoleBasedUI();
+  setupUserDropdown();
 
   try {
     // Load initial data in parallel
@@ -158,7 +162,7 @@ function setupRoleBasedUI() {
   const entityFilter = document.getElementById('entityFilter');
   const entityFilterWrapper = entityFilter?.parentElement;
   
-  if (!isSuperAdmin() && entityFilterWrapper) {
+  if (!isSuperAdmin() && entityFilter) {
     entityFilter.style.display = 'none';
   }
 
@@ -172,6 +176,25 @@ function setupRoleBasedUI() {
   const addShareholderBtn = document.querySelector('[onclick="openCreateShareholderModal()"]');
   if (addShareholderBtn && !isAdmin()) {
     addShareholderBtn.style.display = 'none';
+  }
+}
+
+/* ================= USER DROPDOWN ================= */
+function setupUserDropdown() {
+  const userDropdown = document.getElementById('userDropdown');
+  const userTrigger = document.getElementById('userTrigger');
+  
+  if (userTrigger && userDropdown) {
+    userTrigger.addEventListener('click', (e) => {
+      e.stopPropagation();
+      userDropdown.classList.toggle('open');
+    });
+    
+    document.addEventListener('click', (e) => {
+      if (!userDropdown.contains(e.target)) {
+        userDropdown.classList.remove('open');
+      }
+    });
   }
 }
 
@@ -332,6 +355,10 @@ async function loadOwnership() {
     state.gridData = report.shareholders || [];
     state.columnTotals = report.column_totals || {};
     state.grandTotal = report.grand_total || 0;
+    state.expandedRows.clear();
+    
+    // Determine visible columns (only those with data)
+    calculateVisibleColumns();
     
     // Update stats
     const totalShareholdersCount = document.getElementById('totalShareholdersCount');
@@ -341,42 +368,23 @@ async function loadOwnership() {
     if (totalSharesCount) totalSharesCount.textContent = formatNumber(state.grandTotal);
     
     // Render the grid
-    renderGridHeader();
-    renderGridBody();
-    renderGridFooter();
+    renderGrid();
   } catch (error) {
     console.error('Error loading ownership:', error);
     showError('Failed to load ownership data');
   }
 }
 
-function renderGridHeader() {
-  const header = document.getElementById('matrixHeader');
-  if (!header) return;
-  
-  let html = `
-    <div class="matrix-cell account-col">Account #</div>
-    <div class="matrix-cell name-col">Shareholder Name</div>
-    <div class="matrix-cell address-col">Address</div>
-  `;
-  
-  // Dynamic columns from DB
-  state.gridColumns.forEach(col => {
-    html += `<div class="matrix-cell shares-col" title="${col.stock_type}${col.series ? ' ' + col.series : ''}">${col.header}</div>`;
+function calculateVisibleColumns() {
+  // Show only columns that have at least one shareholder with holdings
+  state.visibleColumns = state.gridColumns.filter(col => {
+    return state.gridData.some(sh => (sh.holdings[col.id] || 0) > 0);
   });
-  
-  html += `
-    <div class="matrix-cell total-col">Total</div>
-    <div class="matrix-cell pct-col">%</div>
-    <div class="matrix-cell actions-col">Actions</div>
-  `;
-  
-  header.innerHTML = html;
 }
 
-function renderGridBody() {
-  const body = document.getElementById('holdingsMatrixBody');
-  if (!body) return;
+function renderGrid() {
+  const container = document.getElementById('holdingsMatrixBody');
+  if (!container) return;
   
   // Apply search filter
   let filteredData = state.gridData;
@@ -389,47 +397,236 @@ function renderGridBody() {
     );
   }
   
+  // Calculate column count for grid template
+  const numCols = 3 + state.visibleColumns.length + 3; // account#, name, address, [dynamic], total, %, actions
+  
+  // Render header
+  renderGridHeader();
+  
+  // Render body
   if (filteredData.length === 0) {
-    body.innerHTML = `
-      <div class="matrix-row empty-row">
-        <div class="matrix-cell" style="grid-column: 1 / -1; text-align: center; padding: 40px; color: var(--text-muted);">
-          No shareholders found
-        </div>
+    container.innerHTML = `
+      <div class="empty-state">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+          <circle cx="9" cy="7" r="4"></circle>
+          <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+          <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+        </svg>
+        <span>No shareholders found</span>
       </div>
     `;
+    renderGridFooter();
     return;
   }
   
   let html = '';
   filteredData.forEach((sh, idx) => {
-    const address = [sh.address, sh.city, sh.state, sh.zip_code].filter(Boolean).join(', ');
-    const pct = state.grandTotal > 0 ? ((sh.total_shares / state.grandTotal) * 100).toFixed(2) : '0.00';
-    
-    html += `<div class="matrix-row ${idx % 2 === 0 ? 'even' : 'odd'}">`;
-    html += `<div class="matrix-cell account-col">${sh.external_id || sh.shareholder_id}</div>`;
-    html += `<div class="matrix-cell name-col">${escapeHtml(sh.full_name)}</div>`;
-    html += `<div class="matrix-cell address-col" title="${escapeHtml(address)}">${escapeHtml(truncate(address, 30))}</div>`;
-    
-    // Dynamic holdings columns
-    state.gridColumns.forEach(col => {
-      const shares = sh.holdings[col.id] || 0;
-      html += `<div class="matrix-cell shares-col">${shares > 0 ? formatNumber(shares) : '-'}</div>`;
-    });
-    
-    html += `<div class="matrix-cell total-col">${formatNumber(sh.total_shares)}</div>`;
-    html += `<div class="matrix-cell pct-col">${pct}%</div>`;
-    html += `<div class="matrix-cell actions-col">`;
-    if (isAdmin()) {
-      html += `<button class="btn-icon" onclick="viewShareholder(${sh.shareholder_id})" title="View"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>`;
-      html += `<button class="btn-icon" onclick="editShareholder(${sh.shareholder_id})" title="Edit"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg></button>`;
-    } else {
-      html += `<button class="btn-icon" onclick="viewShareholder(${sh.shareholder_id})" title="View"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>`;
+    const isExpanded = state.expandedRows.has(sh.shareholder_id);
+    html += renderShareholderRow(sh, idx, isExpanded);
+    if (isExpanded) {
+      html += renderDetailPanel(sh);
     }
-    html += `</div>`;
+  });
+  
+  container.innerHTML = html;
+  renderGridFooter();
+}
+
+function renderGridHeader() {
+  const header = document.getElementById('matrixHeader');
+  if (!header) return;
+  
+  let html = `
+    <div class="grid-cell cell-expand"></div>
+    <div class="grid-cell cell-account">Account #</div>
+    <div class="grid-cell cell-name">Shareholder Name</div>
+    <div class="grid-cell cell-address">Address</div>
+  `;
+  
+  // Dynamic columns from DB (only visible ones with data)
+  state.visibleColumns.forEach(col => {
+    html += `<div class="grid-cell cell-shares" title="${col.stock_type}${col.series ? ' ' + col.series : ''}">${col.header}</div>`;
+  });
+  
+  html += `
+    <div class="grid-cell cell-total">Total</div>
+    <div class="grid-cell cell-pct">%</div>
+    <div class="grid-cell cell-actions">Actions</div>
+  `;
+  
+  header.innerHTML = html;
+}
+
+function renderShareholderRow(sh, idx, isExpanded) {
+  const address = [sh.address, sh.city, sh.state, sh.zip_code].filter(Boolean).join(', ');
+  const pct = state.grandTotal > 0 ? ((sh.total_shares / state.grandTotal) * 100).toFixed(2) : '0.00';
+  const expandedClass = isExpanded ? 'expanded' : '';
+  const rowClass = idx % 2 === 0 ? 'row-even' : 'row-odd';
+  
+  let html = `<div class="grid-row ${rowClass} ${expandedClass}" data-shareholder-id="${sh.shareholder_id}">`;
+  
+  // Expand toggle
+  html += `
+    <div class="grid-cell cell-expand">
+      <button class="expand-btn" onclick="toggleRow(${sh.shareholder_id})">
+        <svg class="chevron-icon ${isExpanded ? 'rotated' : ''}" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="9 18 15 12 9 6"></polyline>
+        </svg>
+      </button>
+    </div>
+  `;
+  
+  html += `<div class="grid-cell cell-account">${escapeHtml(sh.external_id || String(sh.shareholder_id))}</div>`;
+  html += `<div class="grid-cell cell-name">${escapeHtml(sh.full_name)}</div>`;
+  html += `<div class="grid-cell cell-address" title="${escapeHtml(address)}">${escapeHtml(truncate(address, 25))}</div>`;
+  
+  // Dynamic holdings columns (only visible ones)
+  state.visibleColumns.forEach(col => {
+    const shares = sh.holdings[col.id] || 0;
+    html += `<div class="grid-cell cell-shares">${shares > 0 ? formatNumber(shares) : '-'}</div>`;
+  });
+  
+  html += `<div class="grid-cell cell-total">${formatNumber(sh.total_shares)}</div>`;
+  html += `<div class="grid-cell cell-pct">${pct}%</div>`;
+  
+  // Actions
+  html += `<div class="grid-cell cell-actions">`;
+  html += `<button class="btn-icon" onclick="viewShareholder(${sh.shareholder_id})" title="View Details">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+      <circle cx="12" cy="12" r="3"></circle>
+    </svg>
+  </button>`;
+  if (isAdmin()) {
+    html += `<button class="btn-icon" onclick="editShareholder(${sh.shareholder_id})" title="Edit">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+      </svg>
+    </button>`;
+  }
+  html += `</div>`;
+  html += `</div>`;
+  
+  return html;
+}
+
+function renderDetailPanel(sh) {
+  // Group holdings by stock type
+  const holdingsByType = {};
+  
+  state.gridColumns.forEach(col => {
+    const shares = sh.holdings[col.id] || 0;
+    if (shares > 0) {
+      const typeKey = col.entity_stock_type_id;
+      if (!holdingsByType[typeKey]) {
+        holdingsByType[typeKey] = {
+          stock_type: col.stock_type,
+          display_name: col.display_name,
+          supports_series: col.supports_series,
+          series: [],
+          total: 0
+        };
+      }
+      holdingsByType[typeKey].series.push({
+        id: col.id,
+        series: col.series,
+        shares: shares
+      });
+      holdingsByType[typeKey].total += shares;
+    }
+  });
+  
+  let html = `<div class="detail-panel" data-detail-for="${sh.shareholder_id}">`;
+  html += `<div class="detail-content">`;
+  
+  // Two-pane layout
+  html += `<div class="detail-grid">`;
+  
+  // Left pane - Shareholder info
+  html += `
+    <div class="detail-pane info-pane">
+      <h4 class="pane-title">Shareholder Information</h4>
+      <div class="info-grid">
+        <div class="info-row">
+          <span class="info-label">Account #</span>
+          <span class="info-value">${escapeHtml(sh.external_id || String(sh.shareholder_id))}</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Name</span>
+          <span class="info-value">${escapeHtml(sh.full_name)}</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Type</span>
+          <span class="info-value">${escapeHtml(sh.shareholder_type || 'Individual')}</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Address</span>
+          <span class="info-value">${escapeHtml([sh.address, sh.city, sh.state, sh.zip_code].filter(Boolean).join(', ') || 'N/A')}</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Email</span>
+          <span class="info-value">${escapeHtml(sh.email || 'N/A')}</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Phone</span>
+          <span class="info-value">${escapeHtml(sh.phone || 'N/A')}</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Tax ID</span>
+          <span class="info-value">${escapeHtml(sh.tax_id || 'N/A')}</span>
+        </div>
+      </div>
+    </div>
+  `;
+  
+  // Right pane - Holdings breakdown
+  html += `
+    <div class="detail-pane holdings-pane">
+      <h4 class="pane-title">Holdings Breakdown</h4>
+      <div class="holdings-list">
+  `;
+  
+  Object.values(holdingsByType).forEach(holding => {
+    html += `
+      <div class="holding-type-section">
+        <div class="holding-type-header">
+          <span class="holding-type-name">${escapeHtml(holding.display_name)}</span>
+          <span class="holding-type-total">${formatNumber(holding.total)}</span>
+        </div>
+    `;
+    
+    if (holding.supports_series && holding.series.length > 0) {
+      html += `<div class="holding-series-list">`;
+      holding.series.forEach(s => {
+        html += `
+          <div class="holding-series-row">
+            <span class="series-name">Series ${escapeHtml(s.series)}</span>
+            <span class="series-shares">${formatNumber(s.shares)}</span>
+          </div>
+        `;
+      });
+      html += `</div>`;
+    }
+    
     html += `</div>`;
   });
   
-  body.innerHTML = html;
+  html += `
+      </div>
+      <div class="holdings-summary">
+        <span class="summary-label">Total Shares</span>
+        <span class="summary-value">${formatNumber(sh.total_shares)}</span>
+      </div>
+    </div>
+  `;
+  
+  html += `</div>`; // detail-grid
+  html += `</div>`; // detail-content
+  html += `</div>`; // detail-panel
+  
+  return html;
 }
 
 function renderGridFooter() {
@@ -437,24 +634,34 @@ function renderGridFooter() {
   if (!footer) return;
   
   let html = `
-    <div class="matrix-cell account-col"></div>
-    <div class="matrix-cell name-col"><strong>TOTALS</strong></div>
-    <div class="matrix-cell address-col"></div>
+    <div class="grid-cell cell-expand"></div>
+    <div class="grid-cell cell-account"></div>
+    <div class="grid-cell cell-name"><strong>TOTALS</strong></div>
+    <div class="grid-cell cell-address"></div>
   `;
   
-  // Column totals
-  state.gridColumns.forEach(col => {
+  // Column totals (only visible columns)
+  state.visibleColumns.forEach(col => {
     const total = state.columnTotals[col.id] || 0;
-    html += `<div class="matrix-cell shares-col"><strong>${formatNumber(total)}</strong></div>`;
+    html += `<div class="grid-cell cell-shares"><strong>${formatNumber(total)}</strong></div>`;
   });
   
   html += `
-    <div class="matrix-cell total-col"><strong>${formatNumber(state.grandTotal)}</strong></div>
-    <div class="matrix-cell pct-col"><strong>100%</strong></div>
-    <div class="matrix-cell actions-col"></div>
+    <div class="grid-cell cell-total"><strong>${formatNumber(state.grandTotal)}</strong></div>
+    <div class="grid-cell cell-pct"><strong>100%</strong></div>
+    <div class="grid-cell cell-actions"></div>
   `;
   
   footer.innerHTML = html;
+}
+
+function toggleRow(shareholderId) {
+  if (state.expandedRows.has(shareholderId)) {
+    state.expandedRows.delete(shareholderId);
+  } else {
+    state.expandedRows.add(shareholderId);
+  }
+  renderGrid();
 }
 
 /* ================= FILTERS ================= */
@@ -562,23 +769,6 @@ function openCreateShareholderModal() {
   console.log('Create shareholder');
   // TODO: Open create shareholder modal
 }
-
-/* ================= USER DROPDOWN ================= */
-document.addEventListener('DOMContentLoaded', () => {
-  const userTrigger = document.getElementById('userTrigger');
-  const userMenu = document.getElementById('userMenu');
-  
-  if (userTrigger && userMenu) {
-    userTrigger.addEventListener('click', (e) => {
-      e.stopPropagation();
-      userMenu.classList.toggle('show');
-    });
-    
-    document.addEventListener('click', () => {
-      userMenu.classList.remove('show');
-    });
-  }
-});
 
 /* ================= MOBILE MENU ================= */
 document.addEventListener('DOMContentLoaded', () => {
