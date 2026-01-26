@@ -8,28 +8,45 @@
    CSS Variables / Design Tokens
 ================================ */
 :root {
-  /* Brand Colors */
+  /* Navy & Gold Brand Colors */
+  --navy-900: hsl(243 51% 15%);
+  --navy-800: hsl(220 35% 10%);
+  --navy-700: hsl(220 30% 14%);
+  --navy-600: hsl(220 25% 20%);
+  --navy-500: #1a2234;
+  --navy-400: #1e293b;
+  --navy-300: #334155;
+  
   --gold-500: #d4af37;
   --gold-400: #e6c65c;
   --gold-600: #b8962e;
+  --gold-300: #f0d878;
+  --gold: hsl(38 51% 62%);
+  --gold-light: hsl(42 70% 70%);
+  --gold-dark: hsl(42 60% 45%);
 
-  /* Dark UI */
-  --bg-app: #020617;
-  --bg-surface: #0f172a;
-  --bg-surface-alt: #1e293b;
-  --bg-card: #111827;
+  /* Semantic Colors */
+  --bg-app: var(--navy-900);
+  --bg-surface: var(--navy-700);
+  --bg-surface-alt: var(--navy-600);
+  --bg-card: var(--navy-800);
+  --bg-elevated: var(--navy-500);
 
   --border-subtle: rgba(255, 255, 255, 0.08);
   --border-strong: rgba(255, 255, 255, 0.14);
   --border-gold: rgba(212, 175, 55, 0.3);
+  --border-gold-strong: rgba(212, 175, 55, 0.5);
 
   --text-primary: #f1f5f9;
   --text-secondary: #cbd5e1;
   --text-muted: #64748b;
+  --text-gold: var(--gold);
 
   /* Status Colors */
   --success: #22c55e;
+  --success-muted: rgba(34, 197, 94, 0.15);
   --danger: #ef4444;
+  --danger-muted: rgba(239, 68, 68, 0.15);
   --warning: #f59e0b;
   --info: #3b82f6;
 
@@ -37,16 +54,19 @@
   --shadow-lg: 0 20px 40px rgba(0, 0, 0, 0.6);
   --shadow-md: 0 10px 25px rgba(0, 0, 0, 0.4);
   --shadow-sm: 0 4px 12px rgba(0, 0, 0, 0.3);
-  --shadow-gold: 0 4px 20px rgba(212, 175, 55, 0.15);
+  --shadow-gold: 0 4px 30px -5px hsl(42 65% 58% / 0.3);
+  --shadow-glow: 0 0 20px rgba(212, 175, 55, 0.1);
 
   /* Radius */
   --radius-lg: 16px;
   --radius-md: 12px;
   --radius-sm: 8px;
+  --radius-xs: 4px;
 
   /* Transitions */
   --transition-fast: 0.15s ease;
   --transition-normal: 0.25s ease;
+  --transition-slow: 0.4s ease;
 }
 
 /* ===============================
@@ -72,14 +92,18 @@ body {
 }
 
 /* ===============================
-   Typography
+   Typography Helpers
 ================================ */
-.text-gold {
+.gold-text {
   color: var(--gold-500);
 }
 
 .text-muted {
   color: var(--text-muted);
+}
+
+.text-secondary {
+  color: var(--text-secondary);
 }
 
 /* ===============================
@@ -95,6 +119,10 @@ body {
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border-subtle);
   z-index: 100;
+}
+
+.navy-bg {
+  background-color: var(--navy-700);
 }
 
 .nav-container {
@@ -119,6 +147,7 @@ body {
 .nav-links {
   display: flex;
   gap: 8px;
+  align-items: center;
 }
 
 .nav-link {
@@ -314,10 +343,10 @@ main {
 }
 
 .section-container {
-  width: 100%;
   max-width: 1400px;
   margin: 0 auto;
   padding: 0 24px;
+  position: relative;
 }
 
 /* ===============================
@@ -351,8 +380,13 @@ main {
 }
 
 .app-subtitle {
-  font-size: 0.95rem;
+  font-size: 0.9rem;
   color: var(--text-muted);
+  line-height: 1.8;
+}
+
+.app-subtitle strong {
+  color: var(--text-secondary);
 }
 
 .page-header-stats {
@@ -368,7 +402,7 @@ main {
   background: rgba(212, 175, 55, 0.08);
   border: 1px solid var(--border-gold);
   border-radius: var(--radius-md);
-  min-width: 120px;
+  min-width: 130px;
 }
 
 .stat-label {
@@ -390,7 +424,7 @@ main {
    Cards
 ================================ */
 .card {
-  background: rgba(17, 24, 39, 0.6);
+  background: rgba(12, 18, 32, 0.8);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   overflow: hidden;
@@ -515,7 +549,7 @@ select {
   border: 1px solid transparent;
   color: var(--text-muted);
   padding: 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -524,9 +558,14 @@ select {
 }
 
 .btn-icon:hover {
-  background: #1e293b;
-  border-color: #334155;
+  background: var(--navy-400);
+  border-color: var(--navy-300);
   color: var(--gold-500);
+}
+
+.btn-sm {
+  padding: 6px 12px;
+  font-size: 0.75rem;
 }
 
 .full-width {
@@ -538,13 +577,13 @@ select {
 }
 
 /* ===============================
-   Holdings Matrix Grid - Two-Pane Drawer Style
+   Holdings Matrix Grid - Dark Executive Style
 ================================ */
 .holdings-matrix {
   overflow-x: auto;
-  background: #0a0e17;
+  background: var(--navy-900);
   border-radius: var(--radius-md);
-  border: 1px solid #1a2234;
+  border: 1px solid var(--navy-500);
 }
 
 /* Grid Layout */
@@ -566,8 +605,8 @@ select {
 }
 
 .matrix-header {
-  background: linear-gradient(180deg, #0f1624 0%, #0c1220 100%);
-  border-bottom: 2px solid #1a2234;
+  background: linear-gradient(180deg, var(--navy-700) 0%, var(--navy-800) 100%);
+  border-bottom: 2px solid var(--gold-600);
   position: sticky;
   top: 0;
   z-index: 10;
@@ -579,8 +618,8 @@ select {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: #94a3b8;
-  border-right: 1px solid #1a2234;
+  color: var(--gold-400);
+  border-right: 1px solid var(--navy-500);
 }
 
 .matrix-header .grid-cell:last-child {
@@ -588,8 +627,8 @@ select {
 }
 
 .matrix-footer {
-  border-top: 2px solid #1a2234;
-  background: linear-gradient(180deg, #111827 0%, #0c1220 100%);
+  border-top: 2px solid var(--gold-600);
+  background: linear-gradient(180deg, var(--navy-600) 0%, var(--navy-800) 100%);
   position: sticky;
   bottom: 0;
 }
@@ -598,7 +637,7 @@ select {
   padding: 12px 10px;
   font-size: 0.8rem;
   color: var(--gold-500);
-  border-right: 1px solid #1a2234;
+  border-right: 1px solid var(--navy-500);
 }
 
 .matrix-footer .grid-cell:last-child {
@@ -617,39 +656,39 @@ select {
 }
 
 .matrix-body::-webkit-scrollbar-track {
-  background: #0a0e17;
+  background: var(--navy-900);
 }
 
 .matrix-body::-webkit-scrollbar-thumb {
-  background: #334155;
+  background: var(--navy-300);
   border-radius: 3px;
 }
 
 .matrix-body::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+  background: var(--gold-600);
 }
 
 /* Grid Rows */
 .grid-row {
-  border-bottom: 1px solid #1a2234;
+  border-bottom: 1px solid var(--navy-500);
   transition: background var(--transition-fast);
   cursor: pointer;
 }
 
 .grid-row.row-odd {
-  background: #0c1220;
+  background: var(--navy-800);
 }
 
 .grid-row.row-even {
-  background: #0a0e17;
+  background: var(--navy-900);
 }
 
 .grid-row:hover {
-  background: #111827;
+  background: var(--navy-600);
 }
 
 .grid-row.expanded {
-  background: #111827;
+  background: var(--navy-600);
   border-left: 3px solid var(--gold-500);
 }
 
@@ -657,7 +696,7 @@ select {
 .grid-cell {
   padding: 12px 10px;
   font-size: 0.85rem;
-  color: #e2e8f0;
+  color: var(--text-secondary);
   border-right: 1px solid rgba(26, 34, 52, 0.5);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -682,7 +721,7 @@ select {
   color: var(--text-muted);
   cursor: pointer;
   padding: 4px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -711,11 +750,11 @@ select {
 
 .cell-name {
   font-weight: 600;
-  color: #f1f5f9;
+  color: var(--text-primary);
 }
 
 .cell-address {
-  color: #94a3b8;
+  color: var(--text-muted);
   font-size: 0.8rem;
 }
 
@@ -724,7 +763,7 @@ select {
   font-variant-numeric: tabular-nums;
   font-family: 'JetBrains Mono', monospace;
   font-size: 0.85rem;
-  color: #cbd5e1;
+  color: var(--text-secondary);
 }
 
 .cell-total {
@@ -732,7 +771,7 @@ select {
   font-variant-numeric: tabular-nums;
   font-family: 'JetBrains Mono', monospace;
   font-weight: 700;
-  color: #f1f5f9;
+  color: var(--text-primary);
   background: rgba(255, 255, 255, 0.02);
 }
 
@@ -741,7 +780,7 @@ select {
   font-variant-numeric: tabular-nums;
   font-family: 'JetBrains Mono', monospace;
   font-size: 0.8rem;
-  color: #64748b;
+  color: var(--text-muted);
 }
 
 .cell-actions {
@@ -752,152 +791,454 @@ select {
 }
 
 /* ===============================
-   Detail Panel (Two-Pane Drawer)
+   Detail Panel (Two-Pane Drawer with Tabs)
 ================================ */
 .detail-panel {
-  background: #0a0f1a;
-  border-bottom: 1px solid #1e293b;
+  background: var(--navy-900);
+  border-bottom: 1px solid var(--navy-400);
   border-left: 3px solid var(--gold-500);
+  animation: slideDown 0.25s ease;
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .detail-content {
   padding: 20px 24px 20px 48px;
 }
 
-.detail-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 32px;
-}
-
-.detail-pane {
-  background: rgba(15, 23, 42, 0.6);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: var(--radius-md);
-  padding: 20px;
-}
-
-.pane-title {
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--gold-500);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  margin-bottom: 16px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-/* Info Pane */
-.info-grid {
+/* Tab Navigation */
+.detail-tabs {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
+  gap: 0;
+  border-bottom: 1px solid var(--navy-400);
+  margin-bottom: 20px;
 }
 
-.info-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
-}
-
-.info-label {
-  font-size: 0.75rem;
+.detail-tab {
+  padding: 12px 24px;
+  background: transparent;
+  border: none;
   color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  min-width: 80px;
-}
-
-.info-value {
-  font-size: 0.85rem;
-  color: var(--text-primary);
-  text-align: right;
-  word-break: break-word;
-}
-
-/* Holdings Pane */
-.holdings-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.holding-type-section {
-  background: rgba(0, 0, 0, 0.2);
-  border-radius: var(--radius-sm);
-  padding: 12px;
-}
-
-.holding-type-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 8px;
-}
-
-.holding-type-name {
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 600;
-  color: var(--text-primary);
+  cursor: pointer;
+  position: relative;
+  transition: all var(--transition-fast);
 }
 
-.holding-type-total {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 0.9rem;
-  font-weight: 700;
+.detail-tab:hover {
+  color: var(--text-secondary);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.detail-tab.active {
+  color: var(--gold-500);
+}
+
+.detail-tab.active::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--gold-500);
+}
+
+/* Tab Content */
+.tab-content {
+  display: none;
+}
+
+.tab-content.active {
+  display: block;
+  animation: fadeIn 0.2s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Holdings Tab - Stock Type Sections */
+.holdings-section {
+  margin-bottom: 16px;
+}
+
+.holdings-section:last-child {
+  margin-bottom: 0;
+}
+
+.stock-type-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--navy-700);
+  border-radius: var(--radius-sm);
+  margin-bottom: 8px;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.stock-type-header:hover {
+  background: var(--navy-600);
+}
+
+.stock-type-toggle {
+  color: var(--text-muted);
+  transition: transform 0.2s ease;
+}
+
+.stock-type-toggle.open {
+  transform: rotate(90deg);
+}
+
+.stock-type-name {
+  flex: 1;
+  font-weight: 600;
   color: var(--gold-400);
 }
 
-.holding-series-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-left: 12px;
-  border-left: 2px solid var(--border-subtle);
+.stock-type-shares {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.stock-type-shares-label {
+  font-size: 0.75rem;
+  color: var(--text-muted);
   margin-left: 4px;
 }
 
-.holding-series-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+/* Book Entries Table within Holdings */
+.book-entries-section {
+  display: none;
+  padding: 8px 0 8px 32px;
 }
 
-.series-name {
-  font-size: 0.8rem;
+.book-entries-section.open {
+  display: block;
+}
+
+.book-entries-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.book-entries-table th {
+  text-align: left;
+  padding: 8px 12px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--navy-400);
+}
+
+.book-entries-table th:nth-child(2),
+.book-entries-table th:nth-child(3),
+.book-entries-table td:nth-child(2),
+.book-entries-table td:nth-child(3) {
+  text-align: right;
+}
+
+.book-entries-table td {
+  padding: 10px 12px;
+  font-size: 0.85rem;
   color: var(--text-secondary);
+  border-bottom: 1px solid var(--navy-500);
 }
 
-.series-shares {
+.book-entries-table td:first-child {
   font-family: 'JetBrains Mono', monospace;
   font-size: 0.8rem;
-  color: var(--text-secondary);
+  color: var(--gold-400);
 }
 
+.book-entries-table td:nth-child(2) {
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.book-entries-table tr:last-child td {
+  border-bottom: none;
+}
+
+/* Status Badge */
+.status-badge {
+  display: inline-flex;
+  padding: 3px 8px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  border-radius: var(--radius-xs);
+}
+
+.status-badge.active {
+  background: var(--success-muted);
+  color: var(--success);
+}
+
+.status-badge.cancelled {
+  background: var(--danger-muted);
+  color: var(--danger);
+}
+
+/* Holdings Summary */
 .holdings-summary {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
-  margin-top: 16px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border-subtle);
+  gap: 16px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--navy-400);
 }
 
-.summary-label {
-  font-size: 0.8rem;
+.holdings-summary-label {
+  font-size: 0.85rem;
   font-weight: 600;
   color: var(--text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
 
-.summary-value {
+.holdings-summary-value {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 1rem;
+  font-size: 1.1rem;
   font-weight: 700;
   color: var(--gold-500);
+}
+
+/* Book Entries Tab */
+.book-entries-full-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 12px;
+}
+
+.book-entries-full-table th {
+  text-align: left;
+  padding: 12px 16px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--gold-400);
+  background: var(--navy-700);
+  border-bottom: 1px solid var(--gold-600);
+}
+
+.book-entries-full-table th:nth-child(3),
+.book-entries-full-table td:nth-child(3) {
+  text-align: right;
+}
+
+.book-entries-full-table td {
+  padding: 12px 16px;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--navy-500);
+}
+
+.book-entries-full-table td:first-child {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.8rem;
+  color: var(--gold-400);
+}
+
+.book-entries-full-table td:nth-child(3) {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.book-entries-full-table tr:hover {
+  background: var(--navy-700);
+}
+
+/* ===============================
+   Shareholder Details Card (Two-Pane Detail View)
+================================ */
+.shareholder-details-card {
+  display: flex;
+  gap: 24px;
+  padding: 20px;
+  background: var(--navy-700);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  margin-bottom: 20px;
+}
+
+.shareholder-avatar-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.shareholder-avatar-large {
+  width: 80px;
+  height: 80px;
+  background: linear-gradient(135deg, var(--gold-500) 0%, var(--gold-600) 100%);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--bg-app);
+  text-transform: uppercase;
+  box-shadow: 0 4px 20px rgba(212, 175, 55, 0.3);
+}
+
+.shareholder-type-badge {
+  display: inline-flex;
+  padding: 4px 12px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+
+.shareholder-type-badge.individual {
+  background: rgba(59, 130, 246, 0.15);
+  color: #60a5fa;
+}
+
+.shareholder-type-badge.institution {
+  background: rgba(168, 85, 247, 0.15);
+  color: #a78bfa;
+}
+
+.shareholder-type-badge.trust {
+  background: rgba(34, 197, 94, 0.15);
+  color: #4ade80;
+}
+
+.shareholder-type-badge.estate {
+  background: rgba(245, 158, 11, 0.15);
+  color: #fbbf24;
+}
+
+.shareholder-info-section {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.shareholder-info-row {
+  display: flex;
+  gap: 24px;
+}
+
+.shareholder-info-item {
+  flex: 1;
+  min-width: 0;
+}
+
+.shareholder-info-item.full-width {
+  flex: 100%;
+}
+
+.info-label {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.info-value {
+  display: block;
+  font-size: 0.95rem;
+  color: var(--text-primary);
+  font-weight: 500;
+  word-break: break-word;
+}
+
+.info-value.mono {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.9rem;
+}
+
+.info-value.gold {
+  color: var(--gold-500);
+  font-weight: 700;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+/* Holdings Breakdown */
+.holdings-breakdown {
+  padding: 16px 20px;
+  background: var(--navy-800);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+}
+
+.holdings-breakdown-title {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--gold-400);
+  margin-bottom: 12px;
+}
+
+.holding-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--navy-500);
+}
+
+.holding-item:last-child {
+  border-bottom: none;
+}
+
+.holding-name {
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.holding-shares {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.shares-pct {
+  color: var(--text-muted);
+  font-weight: 400;
+  font-size: 0.8rem;
+}
+
+/* Empty state for book entries */
+.empty-book-entries {
+  text-align: center;
+  padding: 40px 20px;
+  color: var(--text-muted);
+  font-size: 0.9rem;
 }
 
 /* ===============================
@@ -925,6 +1266,172 @@ select {
 
 @keyframes spin {
   to { transform: rotate(360deg); }
+}
+
+/* ===============================
+   Modal
+================================ */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 24px;
+}
+
+.modal-overlay.hidden {
+  display: none;
+}
+
+.modal {
+  background: var(--navy-700);
+  border: 1px solid var(--border-gold);
+  border-radius: var(--radius-lg);
+  width: 100%;
+  max-width: 600px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: var(--shadow-lg);
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.modal-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--gold-500);
+}
+
+.modal-close {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 4px;
+  border-radius: var(--radius-xs);
+  transition: all var(--transition-fast);
+}
+
+.modal-close:hover {
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.modal-body {
+  padding: 24px;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* Form Styles */
+.form-group {
+  margin-bottom: 16px;
+}
+
+.form-group label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.form-group input,
+.form-group select,
+.form-group textarea {
+  width: 100%;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 16px;
+}
+
+.form-row .form-group {
+  margin-bottom: 0;
+}
+
+/* ===============================
+   Toast Notifications
+================================ */
+.toast-container {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 2000;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  background: var(--navy-600);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  animation: slideIn 0.3s ease;
+  max-width: 400px;
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.toast.success {
+  border-left: 3px solid var(--success);
+}
+
+.toast.error {
+  border-left: 3px solid var(--danger);
+}
+
+.toast.warning {
+  border-left: 3px solid var(--warning);
+}
+
+.toast-message {
+  flex: 1;
+  font-size: 0.875rem;
+  color: var(--text-primary);
+}
+
+.toast-close {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 4px;
 }
 
 /* ===============================
@@ -980,20 +1487,27 @@ select {
 
 .back-to-top:hover {
   background: rgba(255, 255, 255, 0.05);
-  color: var(--text-primary);
+  color: var(--gold-500);
+  border-color: var(--border-gold);
 }
 
 /* ===============================
    Responsive
 ================================ */
 @media (max-width: 1024px) {
-  .detail-grid {
-    grid-template-columns: 1fr;
-    gap: 20px;
-  }
-  
   .detail-content {
     padding: 16px 20px 16px 32px;
+  }
+  
+  .shareholder-details-card {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  
+  .shareholder-info-row {
+    flex-direction: column;
+    gap: 12px;
   }
 }
 
@@ -1041,12 +1555,17 @@ select {
     padding: 16px;
   }
   
-  .info-row {
-    flex-direction: column;
-    gap: 4px;
+  .shareholder-details-card {
+    padding: 16px;
+    gap: 16px;
   }
-  
-  .info-value {
-    text-align: left;
+
+  .form-row {
+    grid-template-columns: 1fr;
+  }
+
+  .modal {
+    max-width: 100%;
+    margin: 16px;
   }
 }
