@@ -26,6 +26,7 @@ exports.handler = async (event) => {
   try {
     if (event.httpMethod === 'GET') {
       if (action === 'ledger') return await handleLedger(event, params);
+      if (action === 'list-book-entries') return await handleListBookEntries(event, params);
       return json(400, { success:false, error:'Invalid action' });
     }
 
@@ -82,6 +83,48 @@ async function handleLedger(event) {
   );
 
   return json(200, { success:true, ledger: result.rows }, headers);
+}
+
+/* =====================================================
+   GET: List Book Entries for a Shareholder
+===================================================== */
+async function handleListBookEntries(event, params) {
+  const auth = await authMiddleware(event);
+  if (auth.statusCode) return auth;
+  const { user, headers } = auth;
+
+  const { shareholder_id, entity_id } = params;
+  
+  if (!shareholder_id) {
+    return json(400, { success: false, error: 'shareholder_id is required' }, headers);
+  }
+
+  const targetEntityId = user.role === 'SUPER_ADMIN' && entity_id ? entity_id : user.entity_id;
+
+  const result = await query(
+    `
+    SELECT
+      st.id,
+      st.transaction_date,
+      st.transaction_type,
+      st.shares,
+      st.certificate_number,
+      st.notes,
+      est.stock_type,
+      est.display_name AS stock_type_name,
+      ess.series,
+      st.created_at
+    FROM share_transactions st
+    JOIN entity_stock_types est ON est.id = st.entity_stock_type_id
+    LEFT JOIN entity_stock_series ess ON ess.id = st.entity_stock_series_id
+    WHERE st.entity_id = $1
+      AND st.shareholder_id = $2
+    ORDER BY st.transaction_date DESC, st.id DESC
+    `,
+    [targetEntityId, shareholder_id]
+  );
+
+  return json(200, { success: true, entries: result.rows }, headers);
 }
 
 /* =====================================================
