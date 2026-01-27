@@ -29,12 +29,15 @@ const state = {
   expandedRows: new Set(),
   activeDetailTab: {}, // shareholderId -> 'holdings' | 'book-entries'
   expandedStockTypes: {}, // shareholderId -> Set of stock type ids
+  sortOrder: 'asc', // 'asc' or 'desc'
+  sortField: 'full_name',
   filters: {
     entityId: null,
     stockTypeId: null,
     seriesId: null,
     status: '',
-    search: ''
+    search: '',
+    transactionType: ''
   }
 };
 
@@ -165,9 +168,10 @@ function setupRoleBasedUI() {
     adminButton.classList.toggle('hidden', !isAdmin());
   }
 
-  const addShareholderBtn = document.querySelector('[onclick="openCreateShareholderModal()"]');
-  if (addShareholderBtn && !isAdmin()) {
-    addShareholderBtn.style.display = 'none';
+  // Show admin toolbar for admin users
+  const adminToolbar = document.getElementById('adminToolbar');
+  if (adminToolbar) {
+    adminToolbar.classList.toggle('hidden', !isAdmin());
   }
 }
 
@@ -423,7 +427,9 @@ function renderGrid() {
   const container = document.getElementById('holdingsMatrixBody');
   if (!container) return;
   
-  let filteredData = state.gridData;
+  let filteredData = [...state.gridData];
+  
+  // Apply search filter
   if (state.filters.search) {
     const search = state.filters.search.toLowerCase();
     filteredData = filteredData.filter(sh => 
@@ -432,6 +438,14 @@ function renderGrid() {
       String(sh.shareholder_id).includes(search)
     );
   }
+  
+  // Apply sorting
+  filteredData.sort((a, b) => {
+    const aVal = (a[state.sortField] || '').toLowerCase();
+    const bVal = (b[state.sortField] || '').toLowerCase();
+    const cmp = aVal.localeCompare(bVal);
+    return state.sortOrder === 'asc' ? cmp : -cmp;
+  });
   
   renderGridHeader();
   
@@ -811,11 +825,13 @@ async function applyFilters() {
   const seriesFilter = document.getElementById('seriesFilter');
   const statusFilter = document.getElementById('statusFilter');
   const searchInput = document.getElementById('searchInput');
+  const transactionTypeFilter = document.getElementById('transactionTypeFilter');
   
   state.filters.stockTypeId = stockTypeFilter?.value || null;
   state.filters.seriesId = seriesFilter?.value || null;
   state.filters.status = statusFilter?.value || '';
   state.filters.search = searchInput?.value || '';
+  state.filters.transactionType = transactionTypeFilter?.value || '';
   
   await loadOwnership();
 }
@@ -826,12 +842,16 @@ function resetFilters() {
   const seriesFilter = document.getElementById('seriesFilter');
   const statusFilter = document.getElementById('statusFilter');
   const searchInput = document.getElementById('searchInput');
+  const transactionTypeFilter = document.getElementById('transactionTypeFilter');
   
   state.filters.entityId = state.user.entity_id;
   state.filters.stockTypeId = null;
   state.filters.seriesId = null;
   state.filters.status = '';
   state.filters.search = '';
+  state.filters.transactionType = '';
+  state.sortOrder = 'asc';
+  state.sortField = 'full_name';
   
   if (entityFilter) entityFilter.value = isSuperAdmin() ? '' : state.user.entity_id;
   if (stockTypeFilter) stockTypeFilter.value = '';
@@ -841,8 +861,30 @@ function resetFilters() {
   }
   if (statusFilter) statusFilter.value = '';
   if (searchInput) searchInput.value = '';
+  if (transactionTypeFilter) transactionTypeFilter.value = '';
   
+  updateSortButton();
   loadOwnership();
+}
+
+function toggleSortOrder() {
+  state.sortOrder = state.sortOrder === 'asc' ? 'desc' : 'asc';
+  updateSortButton();
+  renderGrid();
+}
+
+function updateSortButton() {
+  const sortBtn = document.getElementById('sortBtn');
+  if (sortBtn) {
+    const isDesc = state.sortOrder === 'desc';
+    sortBtn.innerHTML = `
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <line x1="12" y1="${isDesc ? '19' : '5'}" x2="12" y2="${isDesc ? '5' : '19'}"></line>
+        <polyline points="${isDesc ? '5 12 12 5 19 12' : '19 12 12 19 5 12'}"></polyline>
+      </svg>
+      Sort ${isDesc ? 'Z-A' : 'A-Z'}
+    `;
+  }
 }
 
 /* ================= EXPORT ================= */
@@ -1059,13 +1101,414 @@ function scrollToTop() {
 // Close modal on escape key
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    closeShareholderModal();
+    closeAllModals();
   }
 });
 
 // Close modal on overlay click
 document.addEventListener('click', (e) => {
   if (e.target.classList.contains('modal-overlay')) {
-    closeShareholderModal();
+    closeAllModals();
   }
 });
+
+function closeAllModals() {
+  closeShareholderModal();
+  closeModal('issueSharesModal');
+  closeModal('transferStockModal');
+  closeModal('cancelStockModal');
+  closeModal('reverseSplitModal');
+  closeModal('capTableModal');
+}
+
+function closeModal(modalId) {
+  const modal = document.getElementById(modalId);
+  if (modal) modal.classList.add('hidden');
+}
+
+function openModal(modalId) {
+  const modal = document.getElementById(modalId);
+  if (modal) modal.classList.remove('hidden');
+}
+
+/* ================= ISSUE SHARES ================= */
+function openIssueSharesModal() {
+  const form = document.getElementById('issueSharesForm');
+  if (form) form.reset();
+  
+  populateShareholderDropdown('issueShareholder');
+  populateStockTypeDropdown('issueStockType');
+  
+  document.getElementById('issueDate').value = new Date().toISOString().split('T')[0];
+  document.getElementById('issueSeries').innerHTML = '<option value="">N/A</option>';
+  document.getElementById('issueSeries').disabled = true;
+  
+  openModal('issueSharesModal');
+}
+
+async function handleIssueStockTypeChange() {
+  const stockTypeSelect = document.getElementById('issueStockType');
+  const seriesSelect = document.getElementById('issueSeries');
+  
+  const selectedOption = stockTypeSelect.options[stockTypeSelect.selectedIndex];
+  const supportsSeries = selectedOption?.dataset.supportsSeries === 'true';
+  
+  if (!supportsSeries) {
+    seriesSelect.innerHTML = '<option value="">N/A</option>';
+    seriesSelect.disabled = true;
+    return;
+  }
+  
+  await loadSeriesForDropdown(stockTypeSelect.value, seriesSelect);
+}
+
+async function handleIssueSharesSubmit(event) {
+  event.preventDefault();
+  
+  const payload = {
+    shareholder_id: document.getElementById('issueShareholder').value,
+    entity_stock_type_id: document.getElementById('issueStockType').value,
+    entity_stock_series_id: document.getElementById('issueSeries').value || null,
+    shares: parseInt(document.getElementById('issueShares').value),
+    transaction_date: document.getElementById('issueDate').value || null,
+    certificate_number: document.getElementById('issueCertificate').value || null,
+    notes: document.getElementById('issueNotes').value || null
+  };
+  
+  try {
+    await apiCall('/ledger?action=issue-shares', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+    
+    closeModal('issueSharesModal');
+    showToast('Shares issued successfully', 'success');
+    await loadOwnership();
+  } catch (error) {
+    showToast(error.message || 'Failed to issue shares', 'error');
+  }
+}
+
+/* ================= TRANSFER STOCK ================= */
+function openTransferStockModal() {
+  const form = document.getElementById('transferStockForm');
+  if (form) form.reset();
+  
+  populateShareholderDropdown('transferFromShareholder');
+  populateShareholderDropdown('transferToShareholder');
+  populateStockTypeDropdown('transferStockType');
+  
+  document.getElementById('transferDate').value = new Date().toISOString().split('T')[0];
+  document.getElementById('transferSeries').innerHTML = '<option value="">N/A</option>';
+  document.getElementById('transferSeries').disabled = true;
+  document.getElementById('transferToType').value = 'existing';
+  document.getElementById('newShareholderFields').classList.add('hidden');
+  document.getElementById('existingReceiverGroup').style.display = 'block';
+  
+  openModal('transferStockModal');
+}
+
+async function handleTransferStockTypeChange() {
+  const stockTypeSelect = document.getElementById('transferStockType');
+  const seriesSelect = document.getElementById('transferSeries');
+  
+  const selectedOption = stockTypeSelect.options[stockTypeSelect.selectedIndex];
+  const supportsSeries = selectedOption?.dataset.supportsSeries === 'true';
+  
+  if (!supportsSeries) {
+    seriesSelect.innerHTML = '<option value="">N/A</option>';
+    seriesSelect.disabled = true;
+    return;
+  }
+  
+  await loadSeriesForDropdown(stockTypeSelect.value, seriesSelect);
+}
+
+function handleTransferToTypeChange() {
+  const toType = document.getElementById('transferToType').value;
+  const existingGroup = document.getElementById('existingReceiverGroup');
+  const newFields = document.getElementById('newShareholderFields');
+  
+  if (toType === 'new') {
+    existingGroup.style.display = 'none';
+    newFields.classList.remove('hidden');
+    document.getElementById('transferNewName').required = true;
+  } else {
+    existingGroup.style.display = 'block';
+    newFields.classList.add('hidden');
+    document.getElementById('transferNewName').required = false;
+  }
+}
+
+async function handleTransferStockSubmit(event) {
+  event.preventDefault();
+  
+  const toType = document.getElementById('transferToType').value;
+  let toShareholderId = document.getElementById('transferToShareholder').value;
+  
+  // If creating new shareholder, create them first
+  if (toType === 'new') {
+    try {
+      const newShareholderPayload = {
+        full_name: document.getElementById('transferNewName').value,
+        email: document.getElementById('transferNewEmail').value || null,
+        entity_id: state.filters.entityId || state.user.entity_id
+      };
+      
+      // Note: This would need a shareholders API endpoint
+      showToast('Creating new shareholder for transfer...', 'info');
+      // For now, show error - endpoint needs to be implemented
+      showToast('New shareholder creation during transfer not yet implemented', 'warning');
+      return;
+    } catch (error) {
+      showToast('Failed to create new shareholder', 'error');
+      return;
+    }
+  }
+  
+  const payload = {
+    from_shareholder_id: document.getElementById('transferFromShareholder').value,
+    to_shareholder_id: toShareholderId,
+    entity_stock_type_id: document.getElementById('transferStockType').value,
+    entity_stock_series_id: document.getElementById('transferSeries').value || null,
+    shares: parseInt(document.getElementById('transferShares').value),
+    transaction_date: document.getElementById('transferDate').value || null,
+    notes: buildTransferNotes()
+  };
+  
+  try {
+    await apiCall('/ledger?action=transfer-shares', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+    
+    closeModal('transferStockModal');
+    showToast('Stock transfer completed successfully', 'success');
+    await loadOwnership();
+  } catch (error) {
+    showToast(error.message || 'Failed to transfer stock', 'error');
+  }
+}
+
+function buildTransferNotes() {
+  const notes = [];
+  if (document.getElementById('transferNotaryVerified').checked) notes.push('Notary Verified');
+  if (document.getElementById('transferStockPower').checked) notes.push('Stock Power Verified');
+  if (document.getElementById('transferLetterOfInstruction').checked) notes.push('Letter of Instruction (DV)');
+  const customNotes = document.getElementById('transferNotes').value;
+  if (customNotes) notes.push(customNotes);
+  return notes.join('; ') || null;
+}
+
+/* ================= CANCEL STOCK ================= */
+function openCancelStockModal() {
+  const form = document.getElementById('cancelStockForm');
+  if (form) form.reset();
+  
+  populateShareholderDropdown('cancelShareholder');
+  populateStockTypeDropdown('cancelStockType');
+  
+  document.getElementById('cancelDate').value = new Date().toISOString().split('T')[0];
+  document.getElementById('cancelSeries').innerHTML = '<option value="">N/A</option>';
+  document.getElementById('cancelSeries').disabled = true;
+  
+  openModal('cancelStockModal');
+}
+
+async function handleCancelStockTypeChange() {
+  const stockTypeSelect = document.getElementById('cancelStockType');
+  const seriesSelect = document.getElementById('cancelSeries');
+  
+  const selectedOption = stockTypeSelect.options[stockTypeSelect.selectedIndex];
+  const supportsSeries = selectedOption?.dataset.supportsSeries === 'true';
+  
+  if (!supportsSeries) {
+    seriesSelect.innerHTML = '<option value="">N/A</option>';
+    seriesSelect.disabled = true;
+    return;
+  }
+  
+  await loadSeriesForDropdown(stockTypeSelect.value, seriesSelect);
+}
+
+async function handleCancelStockSubmit(event) {
+  event.preventDefault();
+  
+  const notes = [];
+  if (document.getElementById('cancelNotaryVerified').checked) notes.push('Notary Verified');
+  if (document.getElementById('cancelStockPower').checked) notes.push('Stock Power Verified');
+  if (document.getElementById('cancelLetterOfInstruction').checked) notes.push('Letter of Instruction (DV)');
+  const reason = document.getElementById('cancelNotes').value;
+  if (reason) notes.push('Reason: ' + reason);
+  
+  const payload = {
+    shareholder_id: document.getElementById('cancelShareholder').value,
+    entity_stock_type_id: document.getElementById('cancelStockType').value,
+    entity_stock_series_id: document.getElementById('cancelSeries').value || null,
+    shares: parseInt(document.getElementById('cancelShares').value),
+    transaction_date: document.getElementById('cancelDate').value || null,
+    notes: notes.join('; ') || null
+  };
+  
+  try {
+    await apiCall('/ledger?action=cancel-shares', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+    
+    closeModal('cancelStockModal');
+    showToast('Stock cancelled successfully', 'success');
+    await loadOwnership();
+  } catch (error) {
+    showToast(error.message || 'Failed to cancel stock', 'error');
+  }
+}
+
+/* ================= REVERSE SPLIT ================= */
+function openReverseSplitModal() {
+  const form = document.getElementById('reverseSplitForm');
+  if (form) form.reset();
+  
+  populateStockTypeDropdown('splitStockType');
+  
+  document.getElementById('splitEffectiveDate').value = new Date().toISOString().split('T')[0];
+  document.getElementById('splitSeries').innerHTML = '<option value="">All Series</option>';
+  document.getElementById('splitSeries').disabled = true;
+  document.getElementById('splitOldShares').value = 10;
+  document.getElementById('splitNewShares').value = 1;
+  
+  openModal('reverseSplitModal');
+}
+
+async function handleSplitStockTypeChange() {
+  const stockTypeSelect = document.getElementById('splitStockType');
+  const seriesSelect = document.getElementById('splitSeries');
+  
+  const selectedOption = stockTypeSelect.options[stockTypeSelect.selectedIndex];
+  const supportsSeries = selectedOption?.dataset.supportsSeries === 'true';
+  
+  if (!supportsSeries) {
+    seriesSelect.innerHTML = '<option value="">N/A</option>';
+    seriesSelect.disabled = true;
+    return;
+  }
+  
+  await loadSeriesForDropdown(stockTypeSelect.value, seriesSelect);
+}
+
+async function handleReverseSplitSubmit(event) {
+  event.preventDefault();
+  
+  const oldShares = parseInt(document.getElementById('splitOldShares').value);
+  const newShares = parseInt(document.getElementById('splitNewShares').value);
+  
+  if (oldShares <= newShares) {
+    showToast('For a reverse split, old shares must be greater than new shares', 'warning');
+    return;
+  }
+  
+  // Note: Reverse split would need a dedicated API endpoint
+  const payload = {
+    entity_stock_type_id: document.getElementById('splitStockType').value,
+    entity_stock_series_id: document.getElementById('splitSeries').value || null,
+    old_shares: oldShares,
+    new_shares: newShares,
+    effective_date: document.getElementById('splitEffectiveDate').value,
+    board_resolution_verified: document.getElementById('splitBoardResolution').checked,
+    sos_amendment_verified: document.getElementById('splitAmendmentSOS').checked,
+    notes: document.getElementById('splitNotes').value || null
+  };
+  
+  showToast('Reverse split functionality requires backend implementation', 'warning');
+  console.log('Reverse split payload:', payload);
+  closeModal('reverseSplitModal');
+}
+
+/* ================= PRINT ================= */
+function printLedger() {
+  window.print();
+}
+
+/* ================= CAP TABLE ================= */
+function openCapTableModal() {
+  const form = document.getElementById('capTableForm');
+  if (form) form.reset();
+  
+  document.getElementById('capTableAsOfDate').value = new Date().toISOString().split('T')[0];
+  
+  openModal('capTableModal');
+}
+
+async function handleCapTableSubmit(event) {
+  event.preventDefault();
+  
+  const format = document.getElementById('capTableFormat').value;
+  
+  if (format === 'csv') {
+    exportCSV();
+    closeModal('capTableModal');
+    return;
+  }
+  
+  if (format === 'preview') {
+    showToast('Cap table preview - see grid below', 'info');
+    closeModal('capTableModal');
+    return;
+  }
+  
+  if (format === 'pdf') {
+    showToast('PDF generation requires backend implementation', 'warning');
+    closeModal('capTableModal');
+    return;
+  }
+}
+
+/* ================= DROPDOWN HELPERS ================= */
+function populateShareholderDropdown(selectId) {
+  const select = document.getElementById(selectId);
+  if (!select) return;
+  
+  select.innerHTML = '<option value="">Select shareholder...</option>';
+  state.gridData.forEach(sh => {
+    const opt = document.createElement('option');
+    opt.value = sh.shareholder_id;
+    opt.textContent = `${sh.full_name} (${sh.external_id || sh.shareholder_id})`;
+    select.appendChild(opt);
+  });
+}
+
+function populateStockTypeDropdown(selectId) {
+  const select = document.getElementById(selectId);
+  if (!select) return;
+  
+  select.innerHTML = '<option value="">Select stock type...</option>';
+  state.stockTypes.forEach(st => {
+    const opt = document.createElement('option');
+    opt.value = st.id;
+    opt.textContent = st.display_name;
+    opt.dataset.supportsSeries = st.supports_series;
+    select.appendChild(opt);
+  });
+}
+
+async function loadSeriesForDropdown(stockTypeId, seriesSelect) {
+  seriesSelect.innerHTML = '<option value="">Loading...</option>';
+  seriesSelect.disabled = true;
+  
+  try {
+    const data = await apiCall(`/stockTypes?action=list-series&entity_stock_type_id=${stockTypeId}`);
+    const series = (data.series || []).filter(s => s.is_active);
+    
+    seriesSelect.innerHTML = '<option value="">Select series...</option>';
+    series.forEach(s => {
+      const opt = document.createElement('option');
+      opt.value = s.id;
+      opt.textContent = s.series;
+      seriesSelect.appendChild(opt);
+    });
+    seriesSelect.disabled = false;
+  } catch (error) {
+    console.error('Error loading series:', error);
+    seriesSelect.innerHTML = '<option value="">Error loading series</option>';
+  }
+}
