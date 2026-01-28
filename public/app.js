@@ -1025,18 +1025,17 @@ async function handleShareholderSubmit(event) {
   }
   
   try {
-    // This endpoint would need to exist in your API
-    // await apiCall('/shareholders?action=' + (isEdit ? 'update' : 'create'), {
-    //   method: isEdit ? 'PUT' : 'POST',
-    //   body: JSON.stringify(payload)
-    // });
+    await apiCall('/shareholders?action=' + (isEdit ? 'update' : 'create'), {
+      method: isEdit ? 'PUT' : 'POST',
+      body: JSON.stringify(payload)
+    });
     
     closeShareholderModal();
     showToast(isEdit ? 'Shareholder updated' : 'Shareholder created', 'success');
     await loadOwnership();
   } catch (error) {
     console.error('Shareholder save error:', error);
-    showToast('Failed to save shareholder', 'error');
+    showToast(error.message || 'Failed to save shareholder', 'error');
   }
 }
 
@@ -1229,14 +1228,12 @@ function handleTransferToTypeChange() {
   const existingGroup = document.getElementById('existingReceiverGroup');
   const newFields = document.getElementById('newShareholderFields');
   
-  if (toType === 'new') {
-    existingGroup.style.display = 'none';
-    newFields.classList.remove('hidden');
-    document.getElementById('transferNewName').required = true;
-  } else {
+  if (toType === 'existing') {
     existingGroup.style.display = 'block';
     newFields.classList.add('hidden');
-    document.getElementById('transferNewName').required = false;
+  } else {
+    existingGroup.style.display = 'none';
+    newFields.classList.remove('hidden');
   }
 }
 
@@ -1248,23 +1245,31 @@ async function handleTransferStockSubmit(event) {
   
   // If creating new shareholder, create them first
   if (toType === 'new') {
-    try {
-      const newShareholderPayload = {
-        full_name: document.getElementById('transferNewName').value,
-        email: document.getElementById('transferNewEmail').value || null,
-        entity_id: state.filters.entityId || state.user.entity_id
-      };
-      
-      // Note: This would need a shareholders API endpoint
-      showToast('Creating new shareholder for transfer...', 'info');
-      // For now, show error - endpoint needs to be implemented
-      showToast('New shareholder creation during transfer not yet implemented', 'warning');
+    const newShareholderName = document.getElementById('transferNewName').value;
+    const newShareholderEmail = document.getElementById('transferNewEmail').value;
+    
+    if (!newShareholderName) {
+      showToast('Receiver name is required', 'error');
       return;
+    }
+    
+    try {
+      const newSh = await apiCall('/shareholders?action=create', {
+        method: 'POST',
+        body: JSON.stringify({
+          full_name: newShareholderName,
+          email: newShareholderEmail || null,
+          entity_id: state.filters.entityId || state.user.entity_id
+        })
+      });
+      toShareholderId = newSh.shareholder.id;
     } catch (error) {
-      showToast('Failed to create new shareholder', 'error');
+      showToast('Failed to create new shareholder: ' + error.message, 'error');
       return;
     }
   }
+  
+  const notes = buildTransferNotes();
   
   const payload = {
     from_shareholder_id: document.getElementById('transferFromShareholder').value,
@@ -1273,7 +1278,7 @@ async function handleTransferStockSubmit(event) {
     entity_stock_series_id: document.getElementById('transferSeries').value || null,
     shares: parseInt(document.getElementById('transferShares').value),
     transaction_date: document.getElementById('transferDate').value || null,
-    notes: buildTransferNotes()
+    notes
   };
   
   try {
@@ -1283,7 +1288,7 @@ async function handleTransferStockSubmit(event) {
     });
     
     closeModal('transferStockModal');
-    showToast('Stock transfer completed successfully', 'success');
+    showToast('Stock transferred successfully', 'success');
     await loadOwnership();
   } catch (error) {
     showToast(error.message || 'Failed to transfer stock', 'error');
@@ -1295,8 +1300,8 @@ function buildTransferNotes() {
   if (document.getElementById('transferNotaryVerified').checked) notes.push('Notary Verified');
   if (document.getElementById('transferStockPower').checked) notes.push('Stock Power Verified');
   if (document.getElementById('transferLetterOfInstruction').checked) notes.push('Letter of Instruction (DV)');
-  const customNotes = document.getElementById('transferNotes').value;
-  if (customNotes) notes.push(customNotes);
+  const additionalNotes = document.getElementById('transferNotes').value;
+  if (additionalNotes) notes.push(additionalNotes);
   return notes.join('; ') || null;
 }
 
