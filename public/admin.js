@@ -115,7 +115,8 @@ const AdminApp = {
   async loadEntities() {
     try {
       console.log('loadEntities: fetching from API...');
-      const data = await API.get('/entities?action=list');
+      // Include inactive entities so SUPER_ADMIN can see all
+      const data = await API.get('/entities?action=list&include_inactive=true');
       if (!data) {
         console.warn('loadEntities: null response (possible auth issue)');
         UI.toast('Session expired. Please log in again.', 'error');
