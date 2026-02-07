@@ -220,18 +220,26 @@ const AdminApp = {
       this.renderEmptyShareholders();
       return;
     }
-    
+
     const container = document.getElementById('shareholdersTable');
     UI.showLoader(container, 'Loading shareholders...');
-    
+
     try {
       const data = await API.get(`/shareholders?action=list&entity_id=${this.state.selectedEntityId}&include_inactive=true`);
-      if (!data) return;
-      this.state.shareholders = data.shareholders || [];
+
+      // API.request returns null on 401 (and triggers logout). If we got here with null,
+      // make sure the UI doesn't get stuck in a loader.
+      if (!data) {
+        container.innerHTML = '<div class="empty-state"><span>Session expired. Please log in again.</span></div>';
+        return;
+      }
+
+      this.state.shareholders = Array.isArray(data.shareholders) ? data.shareholders : [];
       this.renderShareholdersTable();
     } catch (error) {
       console.error('Error loading shareholders:', error);
-      container.innerHTML = '<div class="empty-state"><span>Failed to load shareholders</span></div>';
+      const msg = (error && error.message) ? error.message : 'Unknown error';
+      container.innerHTML = `<div class="empty-state"><span>Failed to load shareholders: ${UI.escapeHtml(msg)}</span></div>`;
     }
   },
 
@@ -748,15 +756,21 @@ const AdminApp = {
   async loadUsers() {
     const container = document.getElementById('usersTable');
     UI.showLoader(container, 'Loading users...');
-    
+
     try {
       const data = await API.get('/users?action=list');
-      if (!data) return;
-      this.state.users = data.users || [];
+
+      if (!data) {
+        container.innerHTML = '<div class="empty-state"><span>Session expired. Please log in again.</span></div>';
+        return;
+      }
+
+      this.state.users = Array.isArray(data.users) ? data.users : [];
       this.renderUsersTable();
     } catch (error) {
       console.error('Error loading users:', error);
-      container.innerHTML = '<div class="empty-state"><span>Failed to load users</span></div>';
+      const msg = (error && error.message) ? error.message : 'Unknown error';
+      container.innerHTML = `<div class="empty-state"><span>Failed to load users: ${UI.escapeHtml(msg)}</span></div>`;
     }
   },
 
