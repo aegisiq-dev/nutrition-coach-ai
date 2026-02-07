@@ -10,6 +10,15 @@ function json(statusCode, body, extraHeaders = {}) {
 }
 
 exports.handler = async (event) => {
+  // CORS preflight
+  if (event.httpMethod === 'OPTIONS') {
+    return json(200, { success: true }, {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+    });
+  }
+
   const params = event.queryStringParameters || {};
   const action = params.action;
 
