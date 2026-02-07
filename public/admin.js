@@ -1,6 +1,6 @@
 /**
  * AegisIQ Stock Ledger - Admin Panel Logic
- * Manages entities, users, stock types, and series
+ * Manages entities, users, shareholders, stock types, and series
  */
 
 const AdminApp = {
@@ -9,10 +9,12 @@ const AdminApp = {
     user: null,
     entities: [],
     users: [],
+    shareholders: [],
     stockTypes: [],
     selectedEntityId: null,
-    currentTab: 'stock-types',
-    expandedStockTypes: new Set()
+    currentTab: 'shareholders',
+    expandedStockTypes: new Set(),
+    isSubmitting: false // Prevent double submissions
   },
 
   /* =====================================================
@@ -23,21 +25,37 @@ const AdminApp = {
     if (!Auth.requireAdmin()) return;
     
     this.state.user = Auth.getUser();
+    if (!this.state.user) {
+      Auth.logout();
+      return;
+    }
     this.state.selectedEntityId = this.state.user.entity_id;
     
-    // Setup UI
+    // Initialize session timeout management
+    if (typeof Session !== 'undefined') {
+      Session.init();
+    }
+    
+    // Setup UI immediately (before API calls)
     UI.updateUserDisplay(this.state.user);
     UI.setupUserDropdown();
     UI.setupMobileMenu();
     this.setupRoleBasedUI();
     
-    // Load data
+    // Load entities first, then load initial tab data
     try {
       await this.loadEntities();
+    } catch (error) {
+      console.error('Failed to load entities:', error);
+      UI.toast('Failed to load entities', 'error');
+    }
+    
+    // Load data for the default tab regardless of entity load outcome
+    try {
       await this.loadInitialData();
     } catch (error) {
-      console.error('Init error:', error);
-      UI.toast('Failed to load admin data', 'error');
+      console.error('Failed to load initial data:', error);
+      UI.toast('Failed to load initial data', 'error');
     }
   },
 
@@ -54,11 +72,7 @@ const AdminApp = {
       superAdminOption.style.display = 'block';
     }
     
-    // Entity filter visibility
-    const entityFilter = document.getElementById('adminEntityFilter');
-    if (entityFilter && !Auth.isSuperAdmin()) {
-      entityFilter.style.display = 'none';
-    }
+    // Entity filter is always visible for all admin users
   },
 
   /* =====================================================
@@ -77,8 +91,18 @@ const AdminApp = {
       panel.classList.toggle('active', panel.id === `panel-${tabName}`);
     });
     
-    // Load data for the tab if needed
-    if (tabName === 'users' && this.state.users.length === 0) {
+    // Show/hide entity filter (only for shareholders and stock-types)
+    const filterBar = document.getElementById('adminEntityFilterBar');
+    if (filterBar) {
+      filterBar.style.display = (tabName === 'shareholders' || tabName === 'stock-types') ? 'flex' : 'none';
+    }
+    
+    // Always load data for the selected tab
+    if (tabName === 'shareholders') {
+      this.loadShareholders();
+    } else if (tabName === 'stock-types') {
+      this.loadStockTypes();
+    } else if (tabName === 'users') {
       this.loadUsers();
     } else if (tabName === 'entities') {
       this.renderEntitiesTable();
@@ -90,49 +114,71 @@ const AdminApp = {
   ===================================================== */
   async loadEntities() {
     try {
+      console.log('loadEntities: fetching from API...');
       const data = await API.get('/entities?action=list');
+      if (!data) {
+        console.warn('loadEntities: null response (possible auth issue)');
+        UI.toast('Session expired. Please log in again.', 'error');
+        return;
+      }
       this.state.entities = data.entities || [];
-      
-      // Update entity filter dropdown
-      const entityFilter = document.getElementById('adminEntityFilter');
-      const userEntitySelect = document.getElementById('userEntityId');
-      
-      if (entityFilter) {
-        entityFilter.innerHTML = '<option value="">Select Entity</option>';
-        this.state.entities.forEach(entity => {
-          const opt = document.createElement('option');
-          opt.value = entity.id;
-          opt.textContent = entity.name;
-          if (entity.id == this.state.selectedEntityId) opt.selected = true;
-          entityFilter.appendChild(opt);
-        });
+      console.log('loadEntities: received', this.state.entities.length, 'entities');
+
+      // Auto-select entity if none is set or current doesn't match
+      if (this.state.entities.length > 0) {
+        const match = this.state.entities.find(e => String(e.id) === String(this.state.selectedEntityId));
+        if (!match) {
+          // selectedEntityId is null/undefined or doesn't match any entity — pick the first
+          this.state.selectedEntityId = this.state.entities[0].id;
+          console.log('loadEntities: auto-selected entity', this.state.selectedEntityId);
+        }
       }
-      
-      if (userEntitySelect) {
-        userEntitySelect.innerHTML = '<option value="">Select entity...</option>';
-        this.state.entities.forEach(entity => {
-          const opt = document.createElement('option');
-          opt.value = entity.id;
-          opt.textContent = entity.name;
-          userEntitySelect.appendChild(opt);
-        });
-      }
-      
-      // Update current entity name
-      const currentEntity = this.state.entities.find(e => e.id == this.state.selectedEntityId);
-      const entityNameEl = document.getElementById('currentEntityName');
-      if (entityNameEl && currentEntity) {
-        entityNameEl.textContent = currentEntity.name;
-      }
+
+      // Populate entity filter dropdown
+      this.populateEntityDropdowns();
     } catch (error) {
       console.error('Error loading entities:', error);
-      UI.toast('Failed to load entities', 'error');
+      UI.toast('Failed to load entities: ' + (error.message || 'Unknown error'), 'error');
+    }
+  },
+
+  /**
+   * Populate all entity-related dropdowns on the page
+   */
+  populateEntityDropdowns() {
+    const entityFilter = document.getElementById('adminEntityFilter');
+    const userEntitySelect = document.getElementById('userEntityId');
+
+    if (entityFilter) {
+      entityFilter.innerHTML = '<option value="">Select Entity</option>';
+      this.state.entities.forEach(entity => {
+        const opt = document.createElement('option');
+        opt.value = entity.id;
+        opt.textContent = entity.name;
+        if (String(entity.id) === String(this.state.selectedEntityId)) opt.selected = true;
+        entityFilter.appendChild(opt);
+      });
+    }
+
+    if (userEntitySelect) {
+      userEntitySelect.innerHTML = '<option value="">Select entity...</option>';
+      this.state.entities.forEach(entity => {
+        const opt = document.createElement('option');
+        opt.value = entity.id;
+        opt.textContent = entity.name;
+        userEntitySelect.appendChild(opt);
+      });
     }
   },
 
   async loadInitialData() {
     if (this.state.selectedEntityId) {
-      await this.loadStockTypes();
+      console.log('loadInitialData: loading data for entity', this.state.selectedEntityId);
+      // Load data for the default tab (shareholders)
+      await this.loadShareholders();
+    } else {
+      console.warn('loadInitialData: no entity selected, showing empty state');
+      this.renderEmptyShareholders();
     }
   },
 
@@ -141,17 +187,215 @@ const AdminApp = {
     if (!select) return;
     
     const newEntityId = select.value;
-    if (newEntityId && newEntityId !== this.state.selectedEntityId) {
-      this.state.selectedEntityId = newEntityId;
-      
-      // Update entity name display
-      const currentEntity = this.state.entities.find(e => e.id == newEntityId);
-      const entityNameEl = document.getElementById('currentEntityName');
-      if (entityNameEl && currentEntity) {
-        entityNameEl.textContent = currentEntity.name;
+    if (!newEntityId) {
+      // User picked "Select Entity" placeholder — clear data
+      this.state.selectedEntityId = null;
+      this.state.shareholders = [];
+      this.state.stockTypes = [];
+      this.renderEmptyShareholders();
+      return;
+    }
+
+    this.state.selectedEntityId = newEntityId;
+    console.log('handleEntityChange: switched to entity', newEntityId);
+    
+    // Reset cached data so tabs reload fresh
+    this.state.shareholders = [];
+    this.state.stockTypes = [];
+    
+    // Reload data for current tab
+    if (this.state.currentTab === 'shareholders') {
+      this.loadShareholders();
+    } else if (this.state.currentTab === 'stock-types') {
+      this.loadStockTypes();
+    }
+  },
+
+  /* =====================================================
+     SHAREHOLDERS (NEW - Moved from app.js)
+  ===================================================== */
+  async loadShareholders() {
+    if (!this.state.selectedEntityId) {
+      this.renderEmptyShareholders();
+      return;
+    }
+    
+    const container = document.getElementById('shareholdersTable');
+    UI.showLoader(container, 'Loading shareholders...');
+    
+    try {
+      const data = await API.get(`/shareholders?action=list&entity_id=${this.state.selectedEntityId}&include_inactive=true`);
+      if (!data) return;
+      this.state.shareholders = data.shareholders || [];
+      this.renderShareholdersTable();
+    } catch (error) {
+      console.error('Error loading shareholders:', error);
+      container.innerHTML = '<div class="empty-state"><span>Failed to load shareholders</span></div>';
+    }
+  },
+
+  renderEmptyShareholders() {
+    const container = document.getElementById('shareholdersTable');
+    container.innerHTML = `
+      <div class="empty-state">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+          <circle cx="9" cy="7" r="4"></circle>
+        </svg>
+        <span>Select an entity to view shareholders</span>
+      </div>
+    `;
+  },
+
+  renderShareholdersTable() {
+    const container = document.getElementById('shareholdersTable');
+    
+    if (this.state.shareholders.length === 0) {
+      container.innerHTML = `
+        <div class="empty-state">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+            <circle cx="9" cy="7" r="4"></circle>
+          </svg>
+          <span>No shareholders found. Add your first shareholder.</span>
+        </div>
+      `;
+      return;
+    }
+    
+    let html = `
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Account #</th>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Type</th>
+            <th>Status</th>
+            <th style="width: 100px;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+    `;
+    
+    this.state.shareholders.forEach(sh => {
+      html += `
+        <tr>
+          <td class="mono">${UI.escapeHtml(sh.external_id || sh.id)}</td>
+          <td>${UI.escapeHtml(sh.full_name)}</td>
+          <td class="mono">${UI.escapeHtml(sh.email || '—')}</td>
+          <td><span class="type-badge ${(sh.shareholder_type || 'individual').toLowerCase()}">${sh.shareholder_type || 'INDIVIDUAL'}</span></td>
+          <td>
+            <span class="status-badge ${sh.is_active ? 'active' : 'inactive'}">
+              <span class="dot"></span>
+              ${sh.is_active ? 'Active' : 'Inactive'}
+            </span>
+          </td>
+          <td>
+            <div class="table-actions">
+              <button class="btn-table edit" onclick="AdminApp.editShareholder(${sh.id})" title="Edit">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                </svg>
+              </button>
+            </div>
+          </td>
+        </tr>
+      `;
+    });
+    
+    html += '</tbody></table>';
+    container.innerHTML = html;
+  },
+
+  openCreateShareholderModal() {
+    if (!this.state.selectedEntityId) {
+      UI.toast('Please select an entity first', 'warning');
+      return;
+    }
+    
+    document.getElementById('shareholderModalTitle').textContent = 'Add Shareholder';
+    document.getElementById('shareholderForm').reset();
+    document.getElementById('shareholderId').value = '';
+    document.getElementById('shareholderActive').checked = true;
+    this.state.isSubmitting = false;
+    UI.openModal('shareholderModal');
+  },
+
+  editShareholder(id) {
+    const sh = this.state.shareholders.find(s => s.id === id);
+    if (!sh) return;
+    
+    document.getElementById('shareholderModalTitle').textContent = 'Edit Shareholder';
+    document.getElementById('shareholderId').value = sh.id;
+    document.getElementById('shareholderFullName').value = sh.full_name || '';
+    document.getElementById('shareholderExternalId').value = sh.external_id || '';
+    document.getElementById('shareholderEmail').value = sh.email || '';
+    document.getElementById('shareholderPhone').value = sh.phone || '';
+    document.getElementById('shareholderAddress').value = sh.address || '';
+    document.getElementById('shareholderCity').value = sh.city || '';
+    document.getElementById('shareholderState').value = sh.state || '';
+    document.getElementById('shareholderZipCode').value = sh.zip_code || '';
+    document.getElementById('shareholderType').value = sh.shareholder_type || 'INDIVIDUAL';
+    document.getElementById('shareholderTaxId').value = sh.tax_id || '';
+    document.getElementById('shareholderActive').checked = sh.is_active;
+    
+    this.state.isSubmitting = false;
+    UI.openModal('shareholderModal');
+  },
+
+  async handleShareholderSubmit(event) {
+    event.preventDefault();
+    
+    // Prevent double submission
+    if (this.state.isSubmitting) return;
+    this.state.isSubmitting = true;
+    
+    const submitBtn = document.getElementById('shareholderSubmitBtn');
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Saving...';
+    }
+    
+    const id = document.getElementById('shareholderId').value;
+    const isEdit = !!id;
+    
+    const payload = {
+      full_name: document.getElementById('shareholderFullName').value,
+      external_id: document.getElementById('shareholderExternalId').value || null,
+      email: document.getElementById('shareholderEmail').value || null,
+      phone: document.getElementById('shareholderPhone').value || null,
+      address: document.getElementById('shareholderAddress').value || null,
+      city: document.getElementById('shareholderCity').value || null,
+      state: document.getElementById('shareholderState').value || null,
+      zip_code: document.getElementById('shareholderZipCode').value || null,
+      shareholder_type: document.getElementById('shareholderType').value,
+      tax_id: document.getElementById('shareholderTaxId').value || null,
+      is_active: document.getElementById('shareholderActive').checked,
+      entity_id: this.state.selectedEntityId
+    };
+    
+    if (isEdit) payload.id = id;
+    
+    try {
+      if (isEdit) {
+        await API.put('/shareholders?action=update', payload);
+      } else {
+        await API.post('/shareholders?action=create', payload);
       }
       
-      this.loadStockTypes();
+      UI.closeModal('shareholderModal');
+      UI.toast(isEdit ? 'Shareholder updated' : 'Shareholder created', 'success');
+      await this.loadShareholders();
+    } catch (error) {
+      UI.toast(error.message || 'Failed to save shareholder', 'error');
+    } finally {
+      this.state.isSubmitting = false;
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Save Shareholder';
+      }
     }
   },
 
@@ -169,19 +413,21 @@ const AdminApp = {
     
     try {
       const data = await API.get(`/stockTypes?action=list-types&entity_id=${this.state.selectedEntityId}`);
+      if (!data) return;
       this.state.stockTypes = data.stock_types || [];
       
-      // Load series for each stock type
-      for (const st of this.state.stockTypes) {
-        if (st.supports_series) {
+      // Load series for each stock type in parallel
+      const seriesPromises = this.state.stockTypes
+        .filter(st => st.supports_series)
+        .map(async (st) => {
           try {
             const seriesData = await API.get(`/stockTypes?action=list-series&entity_stock_type_id=${st.id}`);
-            st.series = seriesData.series || [];
+            st.series = (seriesData && seriesData.series) || [];
           } catch {
             st.series = [];
           }
-        }
-      }
+        });
+      await Promise.all(seriesPromises);
       
       this.renderStockTypesTable();
     } catch (error) {
@@ -238,12 +484,13 @@ const AdminApp = {
     
     this.state.stockTypes.forEach(st => {
       const isExpanded = this.state.expandedStockTypes.has(st.id);
+      const hasSeries = st.supports_series && st.series && st.series.length > 0;
       
       html += `
-        <tr class="stock-type-row ${isExpanded ? 'expanded' : ''}" onclick="AdminApp.toggleStockTypeRow(${st.id})">
+        <tr class="stock-type-row ${isExpanded ? 'expanded' : ''}" ${st.supports_series ? `onclick="AdminApp.toggleStockTypeRow(${st.id})"` : ''}>
           <td>
             ${st.supports_series ? `
-              <svg class="expand-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <svg class="expand-icon ${isExpanded ? 'rotated' : ''}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <polyline points="9 18 15 12 9 6"></polyline>
               </svg>
             ` : ''}
@@ -256,7 +503,7 @@ const AdminApp = {
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <polyline points="20 6 9 17 4 12"></polyline>
                 </svg>
-                Yes
+                Yes ${hasSeries ? `(${st.series.length})` : ''}
               </span>` : 
               '<span class="text-muted">No</span>'
             }
@@ -288,7 +535,7 @@ const AdminApp = {
         </tr>
       `;
       
-      // Series detail row
+      // Series detail row - always present but hidden if not expanded
       if (st.supports_series) {
         html += `
           <tr class="series-detail-row ${isExpanded ? 'visible' : ''}" id="series-row-${st.id}">
@@ -355,6 +602,7 @@ const AdminApp = {
     document.getElementById('stockTypeForm').reset();
     document.getElementById('stockTypeId').value = '';
     document.getElementById('stockTypeActive').checked = true;
+    this.state.isSubmitting = false;
     UI.openModal('stockTypeModal');
   },
 
@@ -368,11 +616,22 @@ const AdminApp = {
     document.getElementById('stockTypeDisplayName').value = st.display_name;
     document.getElementById('stockTypeActive').checked = st.is_active;
     
+    this.state.isSubmitting = false;
     UI.openModal('stockTypeModal');
   },
 
   async handleStockTypeSubmit(event) {
     event.preventDefault();
+    
+    // Prevent double submission
+    if (this.state.isSubmitting) return;
+    this.state.isSubmitting = true;
+    
+    const submitBtn = event.target.querySelector('button[type="submit"]');
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Saving...';
+    }
     
     const id = document.getElementById('stockTypeId').value;
     const isEdit = !!id;
@@ -398,6 +657,12 @@ const AdminApp = {
       await this.loadStockTypes();
     } catch (error) {
       UI.toast(error.message || 'Failed to save stock type', 'error');
+    } finally {
+      this.state.isSubmitting = false;
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Save Stock Type';
+      }
     }
   },
 
@@ -410,6 +675,7 @@ const AdminApp = {
     document.getElementById('seriesId').value = '';
     document.getElementById('seriesStockTypeId').value = stockTypeId;
     document.getElementById('seriesActive').checked = true;
+    this.state.isSubmitting = false;
     UI.openModal('seriesModal');
   },
 
@@ -426,11 +692,22 @@ const AdminApp = {
     document.getElementById('seriesName').value = series.series;
     document.getElementById('seriesActive').checked = series.is_active;
     
+    this.state.isSubmitting = false;
     UI.openModal('seriesModal');
   },
 
   async handleSeriesSubmit(event) {
     event.preventDefault();
+    
+    // Prevent double submission
+    if (this.state.isSubmitting) return;
+    this.state.isSubmitting = true;
+    
+    const submitBtn = event.target.querySelector('button[type="submit"]');
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Saving...';
+    }
     
     const id = document.getElementById('seriesId').value;
     const isEdit = !!id;
@@ -455,6 +732,12 @@ const AdminApp = {
       await this.loadStockTypes();
     } catch (error) {
       UI.toast(error.message || 'Failed to save series', 'error');
+    } finally {
+      this.state.isSubmitting = false;
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Save Series';
+      }
     }
   },
 
@@ -467,6 +750,7 @@ const AdminApp = {
     
     try {
       const data = await API.get('/users?action=list');
+      if (!data) return;
       this.state.users = data.users || [];
       this.renderUsersTable();
     } catch (error) {
@@ -552,6 +836,7 @@ const AdminApp = {
       document.getElementById('userEntityId').value = this.state.user.entity_id;
     }
     
+    this.state.isSubmitting = false;
     UI.openModal('userModal');
   },
 
@@ -572,11 +857,22 @@ const AdminApp = {
     document.getElementById('userPassword').required = false;
     document.getElementById('userPassword').value = '';
     
+    this.state.isSubmitting = false;
     UI.openModal('userModal');
   },
 
   async handleUserSubmit(event) {
     event.preventDefault();
+    
+    // Prevent double submission
+    if (this.state.isSubmitting) return;
+    this.state.isSubmitting = true;
+    
+    const submitBtn = event.target.querySelector('button[type="submit"]');
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Saving...';
+    }
     
     const id = document.getElementById('userId').value;
     const isEdit = !!id;
@@ -608,6 +904,12 @@ const AdminApp = {
       await this.loadUsers();
     } catch (error) {
       UI.toast(error.message || 'Failed to save user', 'error');
+    } finally {
+      this.state.isSubmitting = false;
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Save User';
+      }
     }
   },
 
@@ -681,6 +983,7 @@ const AdminApp = {
     document.getElementById('entityId').value = '';
     document.getElementById('entityActive').checked = true;
     document.getElementById('entityCountry').value = 'US';
+    this.state.isSubmitting = false;
     UI.openModal('entityModal');
   },
 
@@ -702,11 +1005,22 @@ const AdminApp = {
     document.getElementById('entityTaxId').value = entity.tax_id || '';
     document.getElementById('entityActive').checked = entity.is_active;
     
+    this.state.isSubmitting = false;
     UI.openModal('entityModal');
   },
 
   async handleEntitySubmit(event) {
     event.preventDefault();
+    
+    // Prevent double submission
+    if (this.state.isSubmitting) return;
+    this.state.isSubmitting = true;
+    
+    const submitBtn = event.target.querySelector('button[type="submit"]');
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Saving...';
+    }
     
     const id = document.getElementById('entityId').value;
     const isEdit = !!id;
@@ -740,6 +1054,12 @@ const AdminApp = {
       this.renderEntitiesTable();
     } catch (error) {
       UI.toast(error.message || 'Failed to save entity', 'error');
+    } finally {
+      this.state.isSubmitting = false;
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Save Entity';
+      }
     }
   }
 };
