@@ -31,6 +31,8 @@ const state = {
   expandedStockTypes: {}, // shareholderId -> Set of stock type ids
   sortOrder: 'asc', // 'asc' or 'desc'
   sortField: 'full_name',
+  transferHoldings: [], // Holdings for transfer modal
+  cancelHoldings: [],   // Holdings for cancel modal
   filters: {
     entityId: null,
     stockTypeId: null,
@@ -67,9 +69,15 @@ function isAdmin() {
 }
 
 function logout() {
-  localStorage.removeItem('auth_token');
-  localStorage.removeItem('user');
-  window.location.href = 'login.html';
+  // Use Session manager for proper cleanup
+  if (typeof Session !== 'undefined') {
+    Session.logout();
+  } else {
+    localStorage.removeItem('auth_token');
+    localStorage.removeItem('user');
+    sessionStorage.clear();
+    window.location.href = 'login.html';
+  }
 }
 
 /* ================= API HELPER ================= */
@@ -106,6 +114,11 @@ async function initApp() {
   if (!token || !user) {
     window.location.href = 'login.html';
     return;
+  }
+
+  // Initialize session timeout management
+  if (typeof Session !== 'undefined') {
+    Session.init();
   }
 
   state.token = token;
@@ -1025,6 +1038,7 @@ async function handleShareholderSubmit(event) {
   }
   
   try {
+													
     await apiCall('/shareholders?action=' + (isEdit ? 'update' : 'create'), {
       method: isEdit ? 'PUT' : 'POST',
       body: JSON.stringify(payload)
@@ -1195,9 +1209,10 @@ function openTransferStockModal() {
   
   populateShareholderDropdown('transferFromShareholder');
   populateShareholderDropdown('transferToShareholder');
-  populateStockTypeDropdown('transferStockType');
   
   document.getElementById('transferDate').value = new Date().toISOString().split('T')[0];
+  document.getElementById('transferStockType').innerHTML = '<option value="">Select from shareholder first...</option>';
+  document.getElementById('transferStockType').disabled = true;
   document.getElementById('transferSeries').innerHTML = '<option value="">N/A</option>';
   document.getElementById('transferSeries').disabled = true;
   document.getElementById('transferToType').value = 'existing';
@@ -1205,6 +1220,90 @@ function openTransferStockModal() {
   document.getElementById('existingReceiverGroup').style.display = 'block';
   
   openModal('transferStockModal');
+}
+
+// Load stock types available to the selected sender
+async function handleTransferFromShareholderChange() {
+  const fromId = document.getElementById('transferFromShareholder').value;
+  const stockTypeSelect = document.getElementById('transferStockType');
+  const seriesSelect = document.getElementById('transferSeries');
+  const toSelect = document.getElementById('transferToShareholder');
+  
+  // Reset stock type and series
+  stockTypeSelect.innerHTML = '<option value="">Loading...</option>';
+  stockTypeSelect.disabled = true;
+  seriesSelect.innerHTML = '<option value="">N/A</option>';
+  seriesSelect.disabled = true;
+  
+  if (!fromId) {
+    stockTypeSelect.innerHTML = '<option value="">Select from shareholder first...</option>';
+    return;
+  }
+  
+  // Disable the same shareholder in "To" dropdown
+  Array.from(toSelect.options).forEach(opt => {
+    opt.disabled = opt.value === fromId;
+  });
+  // If currently selected "to" is the same as "from", deselect it
+  if (toSelect.value === fromId) {
+    toSelect.value = '';
+  }
+  
+  try {
+    const entityId = state.filters.entityId || state.user.entity_id;
+    const data = await apiCall(`/ledger?action=shareholder-holdings&shareholder_id=${fromId}&entity_id=${entityId}`);
+    const holdings = data.holdings || [];
+    
+    if (holdings.length === 0) {
+      stockTypeSelect.innerHTML = '<option value="">No shares available</option>';
+      return;
+    }
+    
+    // Group holdings by stock type
+    const stockTypeMap = new Map();
+    holdings.forEach(h => {
+      if (!stockTypeMap.has(h.entity_stock_type_id)) {
+        stockTypeMap.set(h.entity_stock_type_id, {
+          id: h.entity_stock_type_id,
+          display_name: h.display_name,
+          stock_type: h.stock_type,
+          supports_series: h.supports_series,
+          series: []
+        });
+      }
+      if (h.entity_stock_series_id) {
+        stockTypeMap.get(h.entity_stock_type_id).series.push({
+          id: h.entity_stock_series_id,
+          series: h.series,
+          shares: h.current_shares
+        });
+      } else {
+        stockTypeMap.get(h.entity_stock_type_id).shares = h.current_shares;
+      }
+    });
+    
+    // Populate stock type dropdown with available shares
+    stockTypeSelect.innerHTML = '<option value="">Select stock type...</option>';
+    stockTypeMap.forEach(st => {
+      const opt = document.createElement('option');
+      opt.value = st.id;
+      let label = st.display_name;
+      if (!st.supports_series && st.shares) {
+        label += ` (${formatNumber(st.shares)} available)`;
+      }
+      opt.textContent = label;
+      opt.dataset.supportsSeries = st.supports_series;
+      opt.dataset.holdings = JSON.stringify(st.series);
+      stockTypeSelect.appendChild(opt);
+    });
+    stockTypeSelect.disabled = false;
+    
+    // Store holdings for series population
+    state.transferHoldings = holdings;
+  } catch (error) {
+    console.error('Error loading shareholder holdings:', error);
+    stockTypeSelect.innerHTML = '<option value="">Error loading holdings</option>';
+  }
 }
 
 async function handleTransferStockTypeChange() {
@@ -1220,7 +1319,27 @@ async function handleTransferStockTypeChange() {
     return;
   }
   
-  await loadSeriesForDropdown(stockTypeSelect.value, seriesSelect);
+  // Load series from stored holdings
+  const holdings = state.transferHoldings || [];
+  const stockTypeId = stockTypeSelect.value;
+  const seriesHoldings = holdings.filter(h => 
+    String(h.entity_stock_type_id) === String(stockTypeId) && h.entity_stock_series_id
+  );
+  
+  if (seriesHoldings.length === 0) {
+    seriesSelect.innerHTML = '<option value="">No series available</option>';
+    seriesSelect.disabled = true;
+    return;
+  }
+  
+  seriesSelect.innerHTML = '<option value="">Select series...</option>';
+  seriesHoldings.forEach(s => {
+    const opt = document.createElement('option');
+    opt.value = s.entity_stock_series_id;
+    opt.textContent = `${s.series} (${formatNumber(s.current_shares)} available)`;
+    seriesSelect.appendChild(opt);
+  });
+  seriesSelect.disabled = false;
 }
 
 function handleTransferToTypeChange() {
@@ -1229,6 +1348,10 @@ function handleTransferToTypeChange() {
   const newFields = document.getElementById('newShareholderFields');
   
   if (toType === 'existing') {
+										 
+										 
+															   
+		  
     existingGroup.style.display = 'block';
     newFields.classList.add('hidden');
   } else {
@@ -1241,7 +1364,14 @@ async function handleTransferStockSubmit(event) {
   event.preventDefault();
   
   const toType = document.getElementById('transferToType').value;
+  const fromId = document.getElementById('transferFromShareholder').value;
   let toShareholderId = document.getElementById('transferToShareholder').value;
+  
+  // Validate from/to are different
+  if (toType === 'existing' && fromId === toShareholderId) {
+    showToast('Cannot transfer shares to the same shareholder', 'error');
+    return;
+  }
   
   // If creating new shareholder, create them first
   if (toType === 'new') {
@@ -1272,7 +1402,7 @@ async function handleTransferStockSubmit(event) {
   const notes = buildTransferNotes();
   
   const payload = {
-    from_shareholder_id: document.getElementById('transferFromShareholder').value,
+    from_shareholder_id: fromId,
     to_shareholder_id: toShareholderId,
     entity_stock_type_id: document.getElementById('transferStockType').value,
     entity_stock_series_id: document.getElementById('transferSeries').value || null,
@@ -1311,13 +1441,87 @@ function openCancelStockModal() {
   if (form) form.reset();
   
   populateShareholderDropdown('cancelShareholder');
-  populateStockTypeDropdown('cancelStockType');
   
   document.getElementById('cancelDate').value = new Date().toISOString().split('T')[0];
+  document.getElementById('cancelStockType').innerHTML = '<option value="">Select shareholder first...</option>';
+  document.getElementById('cancelStockType').disabled = true;
   document.getElementById('cancelSeries').innerHTML = '<option value="">N/A</option>';
   document.getElementById('cancelSeries').disabled = true;
   
   openModal('cancelStockModal');
+}
+
+// Load stock types available to the selected shareholder for cancellation
+async function handleCancelShareholderChange() {
+  const shareholderId = document.getElementById('cancelShareholder').value;
+  const stockTypeSelect = document.getElementById('cancelStockType');
+  const seriesSelect = document.getElementById('cancelSeries');
+  
+  // Reset stock type and series
+  stockTypeSelect.innerHTML = '<option value="">Loading...</option>';
+  stockTypeSelect.disabled = true;
+  seriesSelect.innerHTML = '<option value="">N/A</option>';
+  seriesSelect.disabled = true;
+  
+  if (!shareholderId) {
+    stockTypeSelect.innerHTML = '<option value="">Select shareholder first...</option>';
+    return;
+  }
+  
+  try {
+    const entityId = state.filters.entityId || state.user.entity_id;
+    const data = await apiCall(`/ledger?action=shareholder-holdings&shareholder_id=${shareholderId}&entity_id=${entityId}`);
+    const holdings = data.holdings || [];
+    
+    if (holdings.length === 0) {
+      stockTypeSelect.innerHTML = '<option value="">No shares available</option>';
+      return;
+    }
+    
+    // Group holdings by stock type
+    const stockTypeMap = new Map();
+    holdings.forEach(h => {
+      if (!stockTypeMap.has(h.entity_stock_type_id)) {
+        stockTypeMap.set(h.entity_stock_type_id, {
+          id: h.entity_stock_type_id,
+          display_name: h.display_name,
+          stock_type: h.stock_type,
+          supports_series: h.supports_series,
+          series: []
+        });
+      }
+      if (h.entity_stock_series_id) {
+        stockTypeMap.get(h.entity_stock_type_id).series.push({
+          id: h.entity_stock_series_id,
+          series: h.series,
+          shares: h.current_shares
+        });
+      } else {
+        stockTypeMap.get(h.entity_stock_type_id).shares = h.current_shares;
+      }
+    });
+    
+    // Populate stock type dropdown with available shares
+    stockTypeSelect.innerHTML = '<option value="">Select stock type...</option>';
+    stockTypeMap.forEach(st => {
+      const opt = document.createElement('option');
+      opt.value = st.id;
+      let label = st.display_name;
+      if (!st.supports_series && st.shares) {
+        label += ` (${formatNumber(st.shares)} available)`;
+      }
+      opt.textContent = label;
+      opt.dataset.supportsSeries = st.supports_series;
+      stockTypeSelect.appendChild(opt);
+    });
+    stockTypeSelect.disabled = false;
+    
+    // Store holdings for series population
+    state.cancelHoldings = holdings;
+  } catch (error) {
+    console.error('Error loading shareholder holdings:', error);
+    stockTypeSelect.innerHTML = '<option value="">Error loading holdings</option>';
+  }
 }
 
 async function handleCancelStockTypeChange() {
@@ -1333,7 +1537,27 @@ async function handleCancelStockTypeChange() {
     return;
   }
   
-  await loadSeriesForDropdown(stockTypeSelect.value, seriesSelect);
+  // Load series from stored holdings
+  const holdings = state.cancelHoldings || [];
+  const stockTypeId = stockTypeSelect.value;
+  const seriesHoldings = holdings.filter(h => 
+    String(h.entity_stock_type_id) === String(stockTypeId) && h.entity_stock_series_id
+  );
+  
+  if (seriesHoldings.length === 0) {
+    seriesSelect.innerHTML = '<option value="">No series available</option>';
+    seriesSelect.disabled = true;
+    return;
+  }
+  
+  seriesSelect.innerHTML = '<option value="">Select series...</option>';
+  seriesHoldings.forEach(s => {
+    const opt = document.createElement('option');
+    opt.value = s.entity_stock_series_id;
+    opt.textContent = `${s.series} (${formatNumber(s.current_shares)} available)`;
+    seriesSelect.appendChild(opt);
+  });
+  seriesSelect.disabled = false;
 }
 
 async function handleCancelStockSubmit(event) {

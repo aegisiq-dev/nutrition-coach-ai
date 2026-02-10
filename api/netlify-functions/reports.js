@@ -138,6 +138,8 @@ async function handleOwnershipReport(event, params) {
         });
 
         // Get ownership data grouped by shareholder, stock type, and series (using IDs)
+        // Note: Cancellations and transfers-out are stored with NEGATIVE shares
+        // So we just SUM all shares for the shareholder
         let queryText = `
             WITH shareholder_balances AS (
                 SELECT 
@@ -156,15 +158,15 @@ async function handleOwnershipReport(event, params) {
                     s.is_active as shareholder_active,
                     st.entity_stock_type_id,
                     st.entity_stock_series_id,
-                    COALESCE(SUM(
-                        CASE 
-                            WHEN st.transaction_type = 'ISSUANCE' THEN st.shares
-                            WHEN st.transaction_type = 'TRANSFER' AND st.to_shareholder_id = s.id THEN st.shares
-                            WHEN st.transaction_type = 'TRANSFER' AND st.from_shareholder_id = s.id THEN -st.shares
-                            WHEN st.transaction_type IN ('CANCELLATION', 'FORFEITURE') THEN -st.shares
-                            ELSE 0
-                        END
-                    ), 0) as current_shares,
+								 
+							 
+																				
+																												
+																												   
+																									  
+								  
+						   
+                    COALESCE(SUM(st.shares), 0) as current_shares,
                     MIN(CASE 
                         WHEN st.transaction_type = 'ISSUANCE' THEN st.transaction_date
                         ELSE NULL

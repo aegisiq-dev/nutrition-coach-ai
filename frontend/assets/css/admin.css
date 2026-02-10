@@ -3,13 +3,38 @@
    ========================================================= */
 
 /* Admin Tabs */
+/* Entity Filter Bar (shared across tabs) */
+.admin-entity-filter-bar {
+  display: flex;
+  align-items: center;
+  margin-bottom: 16px;
+  padding: 10px 16px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.entity-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.entity-filter-row label {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+/* Admin Tabs */
 .admin-tabs {
   display: flex;
   gap: 4px;
   padding: 4px;
   background: var(--bg-app);
   border-radius: var(--radius-md);
-  margin-bottom: 24px;
+  margin-bottom: 12px;
 }
 
 .admin-tab {

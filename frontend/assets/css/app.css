@@ -338,8 +338,10 @@ body {
 ================================ */
 main {
   margin-top: 72px;
-  padding: 32px 0;
+  padding: 32px 0 0;
   min-height: calc(100vh - 72px - 80px);
+  display: flex;
+  flex-direction: column;
 }
 
 .section-container {
@@ -347,6 +349,7 @@ main {
   margin: 0 auto;
   padding: 0 24px;
   position: relative;
+  flex: 1;
 }
 
 /* ===============================
@@ -584,25 +587,30 @@ select {
   background: var(--navy-900);
   border-radius: var(--radius-md);
   border: 1px solid var(--navy-500);
+  display: flex;
+  flex-direction: column;
+  min-height: 300px;
+  max-height: calc(100vh - 380px);
 }
 
-/* Grid Layout */
+/* Grid Layout - Flexible columns that don't wrap */
 .matrix-header,
 .matrix-footer,
 .grid-row {
-  display: grid;
-  grid-template-columns: 
-    40px          /* expand */
-    100px         /* account */
-    180px         /* name */
-    160px         /* address */
-    repeat(auto-fit, minmax(90px, 1fr)) /* dynamic stock columns */
-    100px         /* total */
-    60px          /* % */
-    80px;         /* actions */
-  min-width: 900px;
-  align-items: center;
+  display: flex;
+  min-width: max-content;
+  align-items: stretch;
 }
+
+/* Fixed width columns */
+.cell-expand { width: 40px; flex-shrink: 0; }
+.cell-account { width: 100px; flex-shrink: 0; }
+.cell-name { width: 180px; flex-shrink: 0; }
+.cell-address { width: 160px; flex-shrink: 0; }
+.cell-shares { width: 100px; flex-shrink: 0; }
+.cell-total { width: 100px; flex-shrink: 0; }
+.cell-pct { width: 60px; flex-shrink: 0; }
+.cell-actions { width: 80px; flex-shrink: 0; }
 
 .matrix-header {
   background: linear-gradient(180deg, var(--navy-700) 0%, var(--navy-800) 100%);
@@ -645,8 +653,8 @@ select {
 }
 
 .matrix-body {
-  max-height: calc(100vh - 480px);
-  min-height: 300px;
+  flex: 1;
+					
   overflow-y: auto;
 }
 
@@ -1553,7 +1561,8 @@ select {
   background: var(--bg-surface);
   border-top: 1px solid var(--border-subtle);
   padding: 24px 0;
-  margin-top: auto;
+  margin-top: 32px;
+  flex-shrink: 0;
 }
 
 .footer-container {

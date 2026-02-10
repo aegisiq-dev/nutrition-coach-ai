@@ -167,10 +167,15 @@
   color: hsl(var(--muted-foreground));
   cursor: pointer;
   line-height: 1.4;
+  position: relative; /* Add this for absolute positioned input */
 }
 
 .checkbox-label input[type="checkbox"] {
-  display: none;
+  position: absolute;
+  opacity: 0;
+  cursor: pointer;
+  width: 0;
+  height: 0;
 }
 
 .checkmark {
@@ -184,6 +189,7 @@
   justify-content: center;
   transition: all 0.2s ease;
   margin-top: 0.1rem;
+  background-color: hsl(var(--background)); /* Add background */
 }
 
 .checkbox-label input[type="checkbox"]:checked + .checkmark {
@@ -199,6 +205,12 @@
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
   margin-top: -2px;
+}
+
+/* Optional: Add focus state for accessibility */
+.checkbox-label input[type="checkbox"]:focus-visible + .checkmark {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
 }
 
 /* Links */

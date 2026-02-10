@@ -1,6 +1,6 @@
 /**
  * AegisIQ Stock Ledger - Shareholders API
- * CRUD operations for shareholders with RBAC
+ * CRUD operations for shareholders
  */
 const { query } = require('./utils/db');
 const { authMiddleware, requireRole, enforceEntityScope } = require('./middleware/auth');
@@ -20,7 +20,6 @@ function parseBody(event) {
 }
 
 exports.handler = async (event) => {
-  // CORS preflight
   if (event.httpMethod === 'OPTIONS') {
     return json(200, { success: true }, {
       'Access-Control-Allow-Origin': '*',
@@ -28,7 +27,6 @@ exports.handler = async (event) => {
       'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
     });
   }
-
   const params = event.queryStringParameters || {};
   const action = params.action;
 
@@ -83,7 +81,7 @@ async function handleListShareholders(event, params) {
         s.id,
         s.entity_id,
         s.external_id,
-        s.name AS full_name,
+        s.full_name,
         s.email,
         s.phone,
         s.address,
@@ -105,7 +103,7 @@ async function handleListShareholders(event, params) {
       q += ` AND s.is_active = TRUE`;
     }
 
-    q += ` ORDER BY s.name`;
+    q += ` ORDER BY s.full_name`;
 
     const result = await query(q, qParams);
     return json(200, { success: true, shareholders: result.rows }, headers);
@@ -133,7 +131,7 @@ async function handleGetShareholder(event, params) {
         s.id,
         s.entity_id,
         s.external_id,
-        s.name AS full_name,
+        s.full_name,
         s.email,
         s.phone,
         s.address,
@@ -228,7 +226,7 @@ async function handleCreateShareholder(event) {
     const result = await query(
       `
       INSERT INTO shareholders (
-        entity_id, external_id, name, email, phone, address,
+        entity_id, external_id, full_name, email, phone, address,
         city, state, zip_code, country, shareholder_type, tax_id, is_active
       )
       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, TRUE)
@@ -251,8 +249,8 @@ async function handleCreateShareholder(event) {
     );
 
     const shareholder = result.rows[0];
-    // Normalize response
-    shareholder.full_name = shareholder.name;
+						 
+											 
 
     return json(201, { success: true, shareholder }, headers);
   } catch (e) {
@@ -293,16 +291,9 @@ async function handleUpdateShareholder(event) {
   }
 
   const allowedFields = new Set([
-    'external_id', 'email', 'phone', 'address', 'city', 'state',
+    'full_name', 'external_id', 'email', 'phone', 'address', 'city', 'state',
     'zip_code', 'country', 'shareholder_type', 'tax_id', 'is_active'
   ]);
-
-  // Handle full_name -> name mapping
-  if (updates.full_name) {
-    updates.name = updates.full_name;
-    delete updates.full_name;
-    allowedFields.add('name');
-  }
 
   const keys = Object.keys(updates).filter(k => allowedFields.has(k));
   if (!keys.length) {
@@ -333,7 +324,7 @@ async function handleUpdateShareholder(event) {
 
     const result = await query(q, paramsArr);
     const updated = result.rows[0];
-    updated.full_name = updated.name;
+									 
 
     return json(200, { success: true, shareholder: updated }, headers);
   } catch (e) {
