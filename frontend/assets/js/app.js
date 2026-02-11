@@ -123,7 +123,8 @@ async function initApp() {
 
   state.token = token;
   state.user = user;
-  state.filters.entityId = user.entity_id;
+  // For SUPER_ADMIN, don't pre-select an entity - show all entities
+  state.filters.entityId = isSuperAdmin() ? null : user.entity_id;
 
   updateUserDisplay();
   setupRoleBasedUI();
@@ -242,7 +243,7 @@ async function loadEntities() {
           const opt = document.createElement('option');
           opt.value = entity.id;
           opt.textContent = entity.name;
-          if (entity.id === state.filters.entityId) opt.selected = true;
+          if (state.filters.entityId && entity.id === state.filters.entityId) opt.selected = true;
           entityFilter.appendChild(opt);
         });
       }
@@ -255,7 +256,21 @@ async function loadEntities() {
 }
 
 async function loadEntityInfo() {
-  const entityId = state.filters.entityId || state.user.entity_id;
+  const entityId = state.filters.entityId;
+  
+  // If no entity selected (SUPER_ADMIN "All Entities" mode), show generic header
+  if (!entityId) {
+    const entityName = document.getElementById('entityName');
+    if (entityName) entityName.textContent = 'All Entities';
+    
+    const entityDetails = document.getElementById('entityDetails');
+    if (entityDetails) entityDetails.style.display = 'none';
+    return;
+  }
+  
+  // Show entity details when a specific entity is selected
+  const entityDetails = document.getElementById('entityDetails');
+  if (entityDetails) entityDetails.style.display = '';
   
   try {
     const data = await apiCall(`/entities?action=get&entityId=${entityId}`);
@@ -288,10 +303,12 @@ async function loadEntityInfo() {
 async function handleEntityChange() {
   const entityFilter = document.getElementById('entityFilter');
   if (entityFilter && isSuperAdmin()) {
-    const newEntityId = entityFilter.value || state.user.entity_id;
+    const newEntityId = entityFilter.value || null;
     if (newEntityId !== state.filters.entityId) {
       state.filters.entityId = newEntityId;
-      await loadStockTypes();
+      if (newEntityId) {
+        await loadStockTypes();
+      }
       await loadEntityInfo();
       await loadOwnership();
     }
@@ -369,11 +386,12 @@ async function handleStockTypeChange() {
 
 /* ================= OWNERSHIP GRID ================= */
 async function loadOwnership() {
-  const entityId = isSuperAdmin() && state.filters.entityId 
-    ? state.filters.entityId 
-    : state.user.entity_id;
+  const entityId = isSuperAdmin() ? state.filters.entityId : state.user.entity_id;
   
-  let url = `/reports?action=ownership-report&entity_id=${entityId}`;
+  let url = `/reports?action=ownership-report`;
+  if (entityId) {
+    url += `&entity_id=${entityId}`;
+  }
   
   if (state.filters.stockTypeId) {
     url += `&entity_stock_type_id=${state.filters.stockTypeId}`;
@@ -420,15 +438,13 @@ async function loadOwnership() {
 }
 
 async function preloadBookEntries() {
-  // Pre-load book entries from the database for all shareholders on grid load
-  const entityId = isSuperAdmin() && state.filters.entityId 
-    ? state.filters.entityId 
-    : state.user.entity_id;
+  const entityId = isSuperAdmin() ? state.filters.entityId : state.user.entity_id;
   
-  // Load book entries for each shareholder in parallel
   const promises = state.gridData.map(async (sh) => {
     try {
-      const data = await apiCall(`/ledger?action=list-book-entries&entity_id=${entityId}&shareholder_id=${sh.shareholder_id}`);
+      let url = `/ledger?action=list-book-entries&shareholder_id=${sh.shareholder_id}`;
+      if (entityId) url += `&entity_id=${entityId}`;
+      const data = await apiCall(url);
       state.shareholderBookEntries[sh.shareholder_id] = data.entries || [];
     } catch (error) {
       console.error(`Error loading book entries for shareholder ${sh.shareholder_id}:`, error);
