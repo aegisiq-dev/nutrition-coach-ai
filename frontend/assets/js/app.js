@@ -181,10 +181,19 @@ function setupRoleBasedUI() {
     adminButton.classList.toggle('hidden', !isAdmin());
   }
 
-  // Show admin toolbar for admin users
+  // Show admin toolbar for all authenticated users
   const adminToolbar = document.getElementById('adminToolbar');
   if (adminToolbar) {
-    adminToolbar.classList.toggle('hidden', !isAdmin());
+    adminToolbar.classList.remove('hidden');
+  }
+
+  // Hide Cancel Stock and Reverse Split buttons for regular USER role
+  const user = getCurrentUser();
+  if (user && user.role === 'USER') {
+    const cancelBtn = document.getElementById('cancelStockBtn');
+    const reverseSplitBtn = document.getElementById('reverseSplitBtn');
+    if (cancelBtn) cancelBtn.style.display = 'none';
+    if (reverseSplitBtn) reverseSplitBtn.style.display = 'none';
   }
 }
 

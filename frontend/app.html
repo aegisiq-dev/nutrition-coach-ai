@@ -117,23 +117,23 @@
              </svg>
             Transfer Stock
            </button> 
-           <button class="btn btn-danger" onclick="openCancelStockModal()"> 
-             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"> 
-               <circle cx="12" cy="12" r="10"></circle> 
-               <line x1="15" y1="9" x2="9" y2="15"></line>
-               <line x1="9" y1="9" x2="15" y2="15"></line>
-             </svg>
-            Cancel Stock
-           </button> 
-           <button class="btn btn-outline" onclick="openReverseSplitModal()"> 
-             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"> 
-               <polyline points="17 1 21 5 17 9"></polyline> 
-               <path d="M3 11V9a4 4 0 0 1 4-4h14"></path> 
-               <polyline points="7 23 3 19 7 15"></polyline>
-               <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
-             </svg>
-             Reverse Split
-           </button>
+           <button class="btn btn-danger" id="cancelStockBtn" onclick="openCancelStockModal()"> 
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"> 
+                <circle cx="12" cy="12" r="10"></circle> 
+                <line x1="15" y1="9" x2="9" y2="15"></line>
+                <line x1="9" y1="9" x2="15" y2="15"></line>
+              </svg>
+             Cancel Stock
+            </button> 
+            <button class="btn btn-outline" id="reverseSplitBtn" onclick="openReverseSplitModal()"> 
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"> 
+                <polyline points="17 1 21 5 17 9"></polyline> 
+                <path d="M3 11V9a4 4 0 0 1 4-4h14"></path> 
+                <polyline points="7 23 3 19 7 15"></polyline>
+                <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
+              </svg>
+              Reverse Split
+            </button>
          </div>
          <div class="toolbar-group">
            <button class="btn btn-ghost" onclick="printLedger()">
