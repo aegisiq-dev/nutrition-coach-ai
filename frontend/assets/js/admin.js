@@ -144,10 +144,17 @@ const UI = {
   });
 },
   setupMobileMenu() {
-    const toggle = document.getElementById('mobileMenuToggle');
-    const menu = document.getElementById('mobileMenu');
-    if (!toggle || !menu) return;
-    toggle.addEventListener('click', () => menu.classList.toggle('hidden'));
+    // Sidebar mobile toggle
+    const mobileToggle = document.getElementById('sidebarMobileToggle');
+    const sidebar = document.getElementById('adminSidebar');
+    if (mobileToggle && sidebar) {
+      mobileToggle.addEventListener('click', () => sidebar.classList.toggle('mobile-open'));
+    }
+    // Sidebar collapse toggle (desktop)
+    const collapseBtn = document.getElementById('sidebarCollapseBtn');
+    if (collapseBtn && sidebar) {
+      collapseBtn.addEventListener('click', () => sidebar.classList.toggle('collapsed'));
+    }
   },
   scrollToTop() { window.scrollTo({ top: 0, behavior: 'smooth' }); }
 };
@@ -189,15 +196,26 @@ const AdminApp = {
     if (entitiesTab && Auth.isSuperAdmin()) entitiesTab.style.display = 'flex';
     const superAdminOption = document.getElementById('superAdminOption');
     if (superAdminOption && Auth.isSuperAdmin()) superAdminOption.style.display = 'block';
+    // Hide entity filter bar for non-super-admin users
+    const entityFilterBar = document.getElementById('adminEntityFilterBar');
+    if (entityFilterBar && !Auth.isSuperAdmin()) entityFilterBar.style.display = 'none';
   },
 
   /* ---- TABS ---- */
   switchTab(tabName) {
     this.state.currentTab = tabName;
-    document.querySelectorAll('.admin-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tabName));
+    // Update sidebar active state
+    document.querySelectorAll('.sidebar-item[data-tab]').forEach(t => t.classList.toggle('active', t.dataset.tab === tabName));
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === `panel-${tabName}`));
-    const filterBar = document.getElementById('adminEntityFilterBar');
-    if (filterBar) filterBar.style.display = ['shareholders', 'stock-types', 'users'].includes(tabName) ? 'flex' : 'none';
+
+    // Update topbar title
+    const titleMap = { 'shareholders': 'Shareholders', 'stock-types': 'Stock Types', 'users': 'Users', 'entities': 'Entity Settings' };
+    const titleEl = document.getElementById('adminPageTitle');
+    if (titleEl) titleEl.textContent = titleMap[tabName] || 'Admin';
+
+    // Close mobile sidebar on navigation
+    const sidebar = document.getElementById('adminSidebar');
+    if (sidebar) sidebar.classList.remove('mobile-open');
 
     if (tabName === 'shareholders') this.loadShareholders();
     else if (tabName === 'stock-types') this.loadStockTypes();
