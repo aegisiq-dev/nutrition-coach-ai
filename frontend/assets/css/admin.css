@@ -649,3 +649,68 @@
   background: rgba(0, 0, 0, 0.5);
   z-index: -1;
 }
+
+/* ===============================
+   Toggle Switch (Activate/Deactivate)
+================================ */
+.toggle-switch {
+  position: relative;
+  display: inline-block;
+  width: 36px;
+  height: 20px;
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.toggle-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.toggle-slider {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: #555;
+  border-radius: 20px;
+  transition: background-color 0.3s ease;
+}
+
+.toggle-slider::before {
+  content: "";
+  position: absolute;
+  height: 14px;
+  width: 14px;
+  left: 3px;
+  bottom: 3px;
+  background-color: white;
+  border-radius: 50%;
+  transition: transform 0.3s ease;
+}
+
+.toggle-switch input:checked + .toggle-slider {
+  background-color: var(--gold-primary, #d4a537);
+}
+
+.toggle-switch input:checked + .toggle-slider::before {
+  transform: translateX(16px);
+}
+
+/* Role badge colors for new roles */
+.role-badge.entity_admin {
+  background: rgba(52, 152, 219, 0.15);
+  color: #3498db;
+}
+
+.role-badge.manager {
+  background: rgba(46, 204, 113, 0.15);
+  color: #2ecc71;
+}
+
+.role-badge.viewer {
+  background: rgba(149, 165, 166, 0.15);
+  color: #95a5a6;
+}

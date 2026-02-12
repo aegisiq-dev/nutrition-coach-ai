@@ -176,8 +176,8 @@ async function handleCreateShareholder(event) {
   if (auth.statusCode) return auth;
   const { user, headers } = auth;
 
-  // Only ADMIN and SUPER_ADMIN can create shareholders
-  if (!requireRole(['SUPER_ADMIN', 'ADMIN'])(user)) {
+  // Only ENTITY_ADMIN and SUPER_ADMIN can create shareholders
+  if (!requireRole(['SUPER_ADMIN', 'ENTITY_ADMIN'])(user)) {
     return json(403, { success: false, error: 'Forbidden: Insufficient permissions' }, headers);
   }
 
@@ -267,8 +267,8 @@ async function handleUpdateShareholder(event) {
   if (auth.statusCode) return auth;
   const { user, headers } = auth;
 
-  // Only ADMIN and SUPER_ADMIN can update shareholders
-  if (!requireRole(['SUPER_ADMIN', 'ADMIN'])(user)) {
+  // Only ENTITY_ADMIN and SUPER_ADMIN can update shareholders
+  if (!requireRole(['SUPER_ADMIN', 'ENTITY_ADMIN'])(user)) {
     return json(403, { success: false, error: 'Forbidden: Insufficient permissions' }, headers);
   }
 
