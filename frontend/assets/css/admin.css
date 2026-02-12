@@ -9,7 +9,7 @@
 .admin-layout {
   display: flex;
   min-height: 100vh;
-  background: var(--bg-app);
+  background: var(--bg-app);								  
 }
 
 /* ===============================
@@ -40,7 +40,7 @@
 
 .sidebar-logo {
   height: 48px;
-  width: auto;
+  width: auto;					  
 }
 
 .sidebar-collapse-btn {
@@ -506,15 +506,12 @@
 .stock-type-row:hover td { background: rgba(212, 175, 55, 0.03); }
 .stock-type-row .expand-icon { transition: transform 0.2s ease; }
 .stock-type-row.expanded .expand-icon { transform: rotate(90deg); }
-
 .series-detail-row { display: none; }
 .series-detail-row.visible { display: table-row; }
 .series-detail-row td { background: rgba(0, 0, 0, 0.2); padding: 16px 24px; }
-
 .series-detail-content { display: flex; flex-direction: column; gap: 12px; }
 .series-detail-header { display: flex; justify-content: space-between; align-items: center; }
 .series-detail-header h4 { font-size: 0.875rem; font-weight: 600; color: var(--text-primary); }
-
 .series-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
@@ -534,19 +531,19 @@
 .series-item .series-name { font-weight: 500; color: var(--text-primary); }
 .series-item.inactive { opacity: 0.5; }
 .series-item .series-actions { display: flex; gap: 4px; }
+ 
 
 /* ===============================
    Misc
 ================================ */
 .modal.modal-lg { max-width: 600px; }
-
 .form-hint {
   display: block;
   margin-top: 4px;
   font-size: 0.75rem;
   color: var(--text-muted);
 }
-
+	
 .checkbox-group label {
   display: inline-flex;
   align-items: center;
@@ -571,7 +568,6 @@
 }
 
 .empty-state svg { opacity: 0.5; }
-
 .supports-series-badge {
   display: inline-flex;
   align-items: center;
@@ -583,7 +579,7 @@
   color: var(--info);
 }
 
-.type-badge {
+.type-badge {			
   display: inline-block;
   padding: 3px 8px;
   border-radius: 4px;

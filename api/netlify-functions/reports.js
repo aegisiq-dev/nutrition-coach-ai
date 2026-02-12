@@ -85,6 +85,8 @@ async function handleOwnershipReport(event, params) {
         } else {
             entity = { id: null, name: 'All Entities' };
         }
+		
+											
 
         // Get all active stock types (for one entity or all entities for SUPER_ADMIN)
         let stockTypesResult;

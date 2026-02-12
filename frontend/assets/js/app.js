@@ -387,6 +387,8 @@ async function handleStockTypeChange() {
 /* ================= OWNERSHIP GRID ================= */
 async function loadOwnership() {
   const entityId = isSuperAdmin() ? state.filters.entityId : state.user.entity_id;
+							 
+						   
   
   let url = `/reports?action=ownership-report`;
   if (entityId) {
@@ -438,8 +440,12 @@ async function loadOwnership() {
 }
 
 async function preloadBookEntries() {
+																			  
   const entityId = isSuperAdmin() ? state.filters.entityId : state.user.entity_id;
+							 
+						   
   
+													   
   const promises = state.gridData.map(async (sh) => {
     try {
       let url = `/ledger?action=list-book-entries&shareholder_id=${sh.shareholder_id}`;
