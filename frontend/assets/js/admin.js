@@ -635,18 +635,20 @@ const AdminApp = {
     }
     const roleLabels = { 'SUPER_ADMIN': 'Super Admin', 'ENTITY_ADMIN': 'Entity Admin', 'MANAGER': 'Manager', 'VIEWER': 'Viewer', 'ADMIN': 'Admin', 'USER': 'User' };
     let html = '<table class="data-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Entity</th><th>Status</th><th style="width:100px;">Actions</th></tr></thead><tbody>';
+    const currentUserId = this.state.user ? this.state.user.id : null;
     this.state.users.forEach(user => {
       const entity = this.state.entities.find(e => e.id === user.entity_id);
+      const isSelf = String(user.id) === String(currentUserId);
       html += `<tr>
-        <td>${UI.escapeHtml(user.full_name)}</td>
+        <td>${UI.escapeHtml(user.full_name)}${isSelf ? ' <span class="role-badge viewer" style="font-size:10px;padding:2px 6px;">You</span>' : ''}</td>
         <td class="mono">${UI.escapeHtml(user.email)}</td>
         <td><span class="role-badge ${user.role.toLowerCase()}">${roleLabels[user.role] || user.role}</span></td>
         <td>${entity ? UI.escapeHtml(entity.name) : '—'}</td>
         <td><span class="status-badge ${user.is_active ? 'active' : 'inactive'}"><span class="dot"></span>${user.is_active ? 'Active' : 'Inactive'}</span></td>
         <td><div class="table-actions">
           <button class="btn-table edit" onclick="AdminApp.editUser(${user.id})" title="Edit"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>
-          <label class="toggle-switch" title="${user.is_active ? 'Deactivate' : 'Activate'}">
-            <input type="checkbox" ${user.is_active ? 'checked' : ''} onchange="AdminApp.toggleUserStatus(${user.id}, this.checked)" />
+          <label class="toggle-switch ${isSelf ? 'disabled' : ''}" title="${isSelf ? 'You cannot deactivate yourself' : (user.is_active ? 'Deactivate' : 'Activate')}">
+            <input type="checkbox" ${user.is_active ? 'checked' : ''} ${isSelf ? 'disabled' : ''} onchange="AdminApp.toggleUserStatus(${user.id}, this.checked)" />
             <span class="toggle-slider"></span>
           </label>
         </div></td>
@@ -865,6 +867,12 @@ const AdminApp = {
 
   /* ---- TOGGLE USER STATUS ---- */
   async toggleUserStatus(id, isActive) {
+    // Prevent self-deactivation
+    if (String(id) === String(this.state.user?.id)) {
+      UI.toast('You cannot deactivate yourself', 'warning');
+      await this.loadUsers();
+      return;
+    }
     try {
       await API.put('/users?action=update', { id, is_active: isActive });
       UI.toast(`User ${isActive ? 'activated' : 'deactivated'}`, 'success');
