@@ -699,6 +699,12 @@
   transform: translateX(16px);
 }
 
+.toggle-switch.disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
 /* Role badge colors for new roles */
 .role-badge.entity_admin {
   background: rgba(52, 152, 219, 0.15);
