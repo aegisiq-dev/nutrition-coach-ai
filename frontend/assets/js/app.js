@@ -65,7 +65,17 @@ function isSuperAdmin() {
 
 function isAdmin() {
   const user = getCurrentUser();
-  return user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN';
+  return user?.role === 'SUPER_ADMIN' || user?.role === 'ENTITY_ADMIN';
+}
+
+function isManager() {
+  const user = getCurrentUser();
+  return user?.role === 'SUPER_ADMIN' || user?.role === 'ENTITY_ADMIN' || user?.role === 'MANAGER';
+}
+
+function isViewer() {
+  const user = getCurrentUser();
+  return user?.role === 'VIEWER';
 }
 
 function logout() {
@@ -182,19 +192,29 @@ function setupRoleBasedUI() {
     adminButton.classList.toggle('hidden', !isAdmin());
   }
 
-  // Show admin toolbar for all authenticated users
+  // Show admin toolbar for managers and above (not viewers)
   const adminToolbar = document.getElementById('adminToolbar');
   if (adminToolbar) {
-    adminToolbar.classList.remove('hidden');
+    if (isViewer()) {
+      adminToolbar.classList.add('hidden');
+    } else {
+      adminToolbar.classList.remove('hidden');
+    }
   }
 
-  // Hide Cancel Stock and Reverse Split buttons for regular USER role
+  // Hide Cancel Stock and Reverse Split buttons for MANAGER role (only admins/super admins see them)
   const user = getCurrentUser();
-  if (user && user.role === 'USER') {
+  if (user && (user.role === 'MANAGER' || user.role === 'USER')) {
     const cancelBtn = document.getElementById('cancelStockBtn');
     const reverseSplitBtn = document.getElementById('reverseSplitBtn');
     if (cancelBtn) cancelBtn.style.display = 'none';
     if (reverseSplitBtn) reverseSplitBtn.style.display = 'none';
+  }
+
+  // VIEWER: hide all action toolbar entirely
+  if (isViewer()) {
+    const adminButton = document.getElementById('adminButton');
+    if (adminButton) adminButton.classList.add('hidden');
   }
 }
 
