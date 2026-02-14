@@ -202,13 +202,15 @@ function setupRoleBasedUI() {
     }
   }
 
-  // Hide Cancel Stock and Reverse Split buttons for MANAGER role (only admins/super admins see them)
+  // Hide Cancel Stock and Split buttons for MANAGER role (only admins/super admins see them)
   const user = getCurrentUser();
   if (user && (user.role === 'MANAGER' || user.role === 'USER')) {
     const cancelBtn = document.getElementById('cancelStockBtn');
     const reverseSplitBtn = document.getElementById('reverseSplitBtn');
+    const forwardSplitBtn = document.getElementById('forwardSplitBtn');
     if (cancelBtn) cancelBtn.style.display = 'none';
     if (reverseSplitBtn) reverseSplitBtn.style.display = 'none';
+    if (forwardSplitBtn) forwardSplitBtn.style.display = 'none';
   }
 
   // VIEWER: hide all action toolbar entirely
@@ -1181,7 +1183,7 @@ function closeAllModals() {
   closeModal('issueSharesModal');
   closeModal('transferStockModal');
   closeModal('cancelStockModal');
-  closeModal('reverseSplitModal');
+  closeModal('splitModal');
   closeModal('capTableModal');
 }
 
@@ -1644,21 +1646,36 @@ async function handleCancelStockSubmit(event) {
   }
 }
 
-/* ================= REVERSE SPLIT ================= */
-function openReverseSplitModal() {
-  const form = document.getElementById('reverseSplitForm');
+/* ================= STOCK SPLIT (FORWARD & REVERSE) ================= */
+function openSplitModal(direction) {
+  const form = document.getElementById('splitForm');
   if (form) form.reset();
-  
+
+  document.getElementById('splitDirection').value = direction;
+
+  const isReverse = direction === 'REVERSE';
+  document.getElementById('splitModalTitle').textContent = isReverse ? 'Reverse Stock Split' : 'Forward Stock Split';
+  document.getElementById('splitFormulaTitle').textContent = isReverse ? 'Reverse Split Formula' : 'Forward Split Formula';
+  document.getElementById('splitOldLabel').textContent = isReverse ? 'Old Shares (Consolidating)' : 'Old Shares (Current)';
+  document.getElementById('splitNewLabel').textContent = isReverse ? 'New Shares (Result)' : 'New Shares (Multiplied)';
+  document.getElementById('splitHelpText').textContent = isReverse
+    ? 'Example: 10:1 reverse split means 10 old shares become 1 new share'
+    : 'Example: 1:2 forward split means 1 old share becomes 2 new shares';
+  document.getElementById('splitSubmitBtn').textContent = isReverse ? 'Execute Reverse Split' : 'Execute Forward Split';
+
+  document.getElementById('splitOldShares').value = isReverse ? 10 : 1;
+  document.getElementById('splitNewShares').value = isReverse ? 1 : 2;
+
   populateStockTypeDropdown('splitStockType');
-  
   document.getElementById('splitEffectiveDate').value = new Date().toISOString().split('T')[0];
   document.getElementById('splitSeries').innerHTML = '<option value="">All Series</option>';
   document.getElementById('splitSeries').disabled = true;
-  document.getElementById('splitOldShares').value = 10;
-  document.getElementById('splitNewShares').value = 1;
-  
-  openModal('reverseSplitModal');
+
+  openModal('splitModal');
 }
+
+// Keep backward compat for old button references
+function openReverseSplitModal() { openSplitModal('REVERSE'); }
 
 async function handleSplitStockTypeChange() {
   const stockTypeSelect = document.getElementById('splitStockType');
@@ -1676,33 +1693,55 @@ async function handleSplitStockTypeChange() {
   await loadSeriesForDropdown(stockTypeSelect.value, seriesSelect);
 }
 
-async function handleReverseSplitSubmit(event) {
+async function handleSplitSubmit(event) {
   event.preventDefault();
   
+  const direction = document.getElementById('splitDirection').value;
   const oldShares = parseInt(document.getElementById('splitOldShares').value);
   const newShares = parseInt(document.getElementById('splitNewShares').value);
   
-  if (oldShares <= newShares) {
+  if (direction === 'REVERSE' && oldShares <= newShares) {
     showToast('For a reverse split, old shares must be greater than new shares', 'warning');
     return;
   }
-  
-  // Note: Reverse split would need a dedicated API endpoint
+  if (direction === 'FORWARD' && newShares <= oldShares) {
+    showToast('For a forward split, new shares must be greater than old shares', 'warning');
+    return;
+  }
+
+  if (!state.filters.entityId && !isSuperAdmin()) {
+    showToast('Please select an entity first', 'warning');
+    return;
+  }
+
   const payload = {
     entity_stock_type_id: document.getElementById('splitStockType').value,
     entity_stock_series_id: document.getElementById('splitSeries').value || null,
     old_shares: oldShares,
     new_shares: newShares,
+    split_direction: direction,
     effective_date: document.getElementById('splitEffectiveDate').value,
-    board_resolution_verified: document.getElementById('splitBoardResolution').checked,
-    sos_amendment_verified: document.getElementById('splitAmendmentSOS').checked,
-    notes: document.getElementById('splitNotes').value || null
+    rounding: document.getElementById('splitRounding').value,
+    notes: document.getElementById('splitNotes').value || null,
   };
-  
-  showToast('Reverse split functionality requires backend implementation', 'warning');
-  console.log('Reverse split payload:', payload);
-  closeModal('reverseSplitModal');
+
+  try {
+    const data = await apiCall('/ledger?action=execute-split', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+
+    const label = direction === 'REVERSE' ? 'Reverse' : 'Forward';
+    showToast(`${label} split executed — ${data.split.affected_holders} shareholder(s) adjusted`, 'success');
+    closeModal('splitModal');
+    await loadOwnership();
+  } catch (error) {
+    showToast(error.message || 'Split failed', 'error');
+  }
 }
+
+// Legacy handler kept for backward compat
+async function handleReverseSplitSubmit(event) { return handleSplitSubmit(event); }
 
 /* ================= PRINT ================= */
 function printLedger() {
