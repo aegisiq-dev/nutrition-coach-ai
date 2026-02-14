@@ -522,6 +522,20 @@ async function handleSplit(event) {
   const ratio = newNum / oldNum; // e.g. reverse 10:1 → 0.1, forward 1:2 → 2.0
   const roundMode = rounding || 'ROUND_DOWN';
 
+  // 1️⃣ Prevent duplicate split on the same date
+  const dupCheck = await query(`
+    SELECT 1 FROM share_transactions
+    WHERE entity_id = $1
+      AND entity_stock_type_id = $2
+      AND transaction_type IN ('FORWARD_SPLIT','REVERSE_SPLIT')
+      AND transaction_date = $3
+    LIMIT 1
+  `, [entityId, entity_stock_type_id, effective_date]);
+
+  if (dupCheck.rows.length > 0) {
+    return json(400, { success:false, error:'A split has already been executed for this stock type on this date. Choose a different date or verify the existing split.' }, headers);
+  }
+
   // Get all shareholders with positive holdings for this stock type/series
   const holdersResult = await query(`
     SELECT 
@@ -539,51 +553,69 @@ async function handleSplit(event) {
     return json(400, { success:false, error:'No shareholders hold shares in this stock type/series' }, headers);
   }
 
+  // 3️⃣ Snapshot: compute total outstanding before split
+  const totalOutstandingBefore = holdersResult.rows.reduce(
+    (sum, h) => sum + parseFloat(h.current_shares), 0
+  );
+
   const splitNote = `${txType} ${oldNum}:${newNum} — ${notes || ''}`.trim();
   const adjustments = [];
 
-  for (const holder of holdersResult.rows) {
-    const currentShares = parseFloat(holder.current_shares);
-    let newSharesCount;
+  // 2️⃣ Wrap all inserts in a DB transaction for atomicity
+  await query('BEGIN');
+  try {
+    for (const holder of holdersResult.rows) {
+      const currentShares = parseFloat(holder.current_shares);
+      let newSharesCount;
 
-    if (roundMode === 'ROUND_UP') {
-      newSharesCount = Math.ceil(currentShares * ratio);
-    } else if (roundMode === 'ROUND_NEAREST') {
-      newSharesCount = Math.round(currentShares * ratio);
-    } else {
-      newSharesCount = Math.floor(currentShares * ratio);
+      if (roundMode === 'ROUND_UP') {
+        newSharesCount = Math.ceil(currentShares * ratio);
+      } else if (roundMode === 'ROUND_NEAREST') {
+        newSharesCount = Math.round(currentShares * ratio);
+      } else {
+        newSharesCount = Math.floor(currentShares * ratio);
+      }
+
+      const adjustment = newSharesCount - currentShares;
+      if (adjustment === 0) continue;
+
+      const insertResult = await query(`
+        INSERT INTO share_transactions (
+          entity_id, shareholder_id, transaction_type, transaction_date,
+          entity_stock_type_id, entity_stock_series_id, shares, notes, created_by
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+        RETURNING *
+      `, [
+        entityId,
+        holder.shareholder_id,
+        txType,
+        effective_date,
+        entity_stock_type_id,
+        entity_stock_series_id || null,
+        adjustment,
+        splitNote,
+        user.id,
+      ]);
+
+      adjustments.push({
+        shareholder_id: holder.shareholder_id,
+        pre_split_shares: currentShares,
+        post_split_shares: newSharesCount,
+        adjustment,
+        transaction: insertResult.rows[0],
+      });
     }
 
-    const adjustment = newSharesCount - currentShares; // negative for reverse, positive for forward
-
-    if (adjustment === 0) continue;
-
-    const insertResult = await query(`
-      INSERT INTO share_transactions (
-        entity_id, shareholder_id, transaction_type, transaction_date,
-        entity_stock_type_id, entity_stock_series_id, shares, notes, created_by
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
-      RETURNING *
-    `, [
-      entityId,
-      holder.shareholder_id,
-      txType,
-      effective_date,
-      entity_stock_type_id,
-      entity_stock_series_id || null,
-      adjustment,
-      splitNote,
-      user.id,
-    ]);
-
-    adjustments.push({
-      shareholder_id: holder.shareholder_id,
-      pre_split_shares: currentShares,
-      post_split_shares: newSharesCount,
-      adjustment,
-      transaction: insertResult.rows[0],
-    });
+    await query('COMMIT');
+  } catch (txError) {
+    await query('ROLLBACK');
+    throw txError;
   }
+
+  // 3️⃣ Snapshot: compute total outstanding after split
+  const totalOutstandingAfter = adjustments.reduce(
+    (sum, a) => sum + a.post_split_shares, 0
+  );
 
   return json(201, {
     success: true,
@@ -593,6 +625,8 @@ async function handleSplit(event) {
       rounding: roundMode,
       effective_date,
       affected_holders: adjustments.length,
+      total_outstanding_before: totalOutstandingBefore,
+      total_outstanding_after: totalOutstandingAfter,
       adjustments,
     }
   }, headers);
