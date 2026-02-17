@@ -1066,42 +1066,45 @@ function closeShareholderModal() {
 
 async function handleShareholderSubmit(event) {
   event.preventDefault();
+  const btn = event.target.querySelector('button[type="submit"]');
   
-  const shareholderId = document.getElementById('formShareholderId').value;
-  const isEdit = !!shareholderId;
-  
-  const payload = {
-    full_name: document.getElementById('formFullName').value,
-    external_id: document.getElementById('formExternalId').value || null,
-    email: document.getElementById('formEmail').value || null,
-    phone: document.getElementById('formPhone').value || null,
-    address: document.getElementById('formAddress').value || null,
-    city: document.getElementById('formCity').value || null,
-    state: document.getElementById('formState').value || null,
-    zip_code: document.getElementById('formZipCode').value || null,
-    country: document.getElementById('formCountry').value || null,
-    shareholder_type: document.getElementById('formShareholderType').value,
-    tax_id: document.getElementById('formTaxId').value || null,
-    entity_id: state.filters.entityId || state.user.entity_id
-  };
-  
-  if (isEdit) {
-    payload.id = shareholderId;
-  }
-  
-  try {													
-    await apiCall('/shareholders?action=' + (isEdit ? 'update' : 'create'), {
-      method: isEdit ? 'PUT' : 'POST',
-      body: JSON.stringify(payload)
-    });
+  withSubmitGuard(btn, async () => {
+    const shareholderId = document.getElementById('formShareholderId').value;
+    const isEdit = !!shareholderId;
     
-    closeShareholderModal();
-    showToast(isEdit ? 'Shareholder updated' : 'Shareholder created', 'success');
-    await loadOwnership();
-  } catch (error) {
-    console.error('Shareholder save error:', error);
-    showToast(error.message || 'Failed to save shareholder', 'error');
-  }
+    const payload = {
+      full_name: document.getElementById('formFullName').value,
+      external_id: document.getElementById('formExternalId').value || null,
+      email: document.getElementById('formEmail').value || null,
+      phone: document.getElementById('formPhone').value || null,
+      address: document.getElementById('formAddress').value || null,
+      city: document.getElementById('formCity').value || null,
+      state: document.getElementById('formState').value || null,
+      zip_code: document.getElementById('formZipCode').value || null,
+      country: document.getElementById('formCountry').value || null,
+      shareholder_type: document.getElementById('formShareholderType').value,
+      tax_id: document.getElementById('formTaxId').value || null,
+      entity_id: state.filters.entityId || state.user.entity_id
+    };
+    
+    if (isEdit) {
+      payload.id = shareholderId;
+    }
+    
+    try {
+      await apiCall('/shareholders?action=' + (isEdit ? 'update' : 'create'), {
+        method: isEdit ? 'PUT' : 'POST',
+        body: JSON.stringify(payload)
+      });
+      
+      closeShareholderModal();
+      showToast(isEdit ? 'Shareholder updated' : 'Shareholder created', 'success');
+      await loadOwnership();
+    } catch (error) {
+      console.error('Shareholder save error:', error);
+      showToast(error.message || 'Failed to save shareholder', 'error');
+    }
+  });
 }
 
 /* ================= TOAST NOTIFICATIONS ================= */
@@ -1126,6 +1129,18 @@ function showToast(message, type = 'success') {
   setTimeout(() => {
     toast.remove();
   }, 5000);
+}
+
+/* ================= SUBMIT BUTTON GUARD ================= */
+function withSubmitGuard(btn, asyncFn) {
+  if (!btn || btn.disabled) return;
+  btn.disabled = true;
+  btn.dataset.originalText = btn.textContent;
+  btn.textContent = 'Processing...';
+  asyncFn().finally(() => {
+    btn.disabled = false;
+    btn.textContent = btn.dataset.originalText;
+  });
 }
 
 /* ================= UTILITY FUNCTIONS ================= */
@@ -1228,29 +1243,32 @@ async function handleIssueStockTypeChange() {
 
 async function handleIssueSharesSubmit(event) {
   event.preventDefault();
+  const btn = event.target.querySelector('button[type="submit"]');
   
-  const payload = {
-    shareholder_id: document.getElementById('issueShareholder').value,
-    entity_stock_type_id: document.getElementById('issueStockType').value,
-    entity_stock_series_id: document.getElementById('issueSeries').value || null,
-    shares: parseInt(document.getElementById('issueShares').value),
-    transaction_date: document.getElementById('issueDate').value || null,
-    certificate_number: document.getElementById('issueCertificate').value || null,
-    notes: document.getElementById('issueNotes').value || null
-  };
-  
-  try {
-    await apiCall('/ledger?action=issue-shares', {
-      method: 'POST',
-      body: JSON.stringify(payload)
-    });
+  withSubmitGuard(btn, async () => {
+    const payload = {
+      shareholder_id: document.getElementById('issueShareholder').value,
+      entity_stock_type_id: document.getElementById('issueStockType').value,
+      entity_stock_series_id: document.getElementById('issueSeries').value || null,
+      shares: parseInt(document.getElementById('issueShares').value),
+      transaction_date: document.getElementById('issueDate').value || null,
+      certificate_number: document.getElementById('issueCertificate').value || null,
+      notes: document.getElementById('issueNotes').value || null
+    };
     
-    closeModal('issueSharesModal');
-    showToast('Shares issued successfully', 'success');
-    await loadOwnership();
-  } catch (error) {
-    showToast(error.message || 'Failed to issue shares', 'error');
-  }
+    try {
+      await apiCall('/ledger?action=issue-shares', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+      
+      closeModal('issueSharesModal');
+      showToast('Shares issued successfully', 'success');
+      await loadOwnership();
+    } catch (error) {
+      showToast(error.message || 'Failed to issue shares', 'error');
+    }
+  });
 }
 
 /* ================= TRANSFER STOCK ================= */
@@ -1409,67 +1427,70 @@ function handleTransferToTypeChange() {
 
 async function handleTransferStockSubmit(event) {
   event.preventDefault();
+  const btn = event.target.querySelector('button[type="submit"]');
   
-  const toType = document.getElementById('transferToType').value;
-  const fromId = document.getElementById('transferFromShareholder').value;
-  let toShareholderId = document.getElementById('transferToShareholder').value;
-  
-  // Validate from/to are different
-  if (toType === 'existing' && fromId === toShareholderId) {
-    showToast('Cannot transfer shares to the same shareholder', 'error');
-    return;
-  }
-  
-  // If creating new shareholder, create them first
-  if (toType === 'new') {
-    const newShareholderName = document.getElementById('transferNewName').value;
-    const newShareholderEmail = document.getElementById('transferNewEmail').value;
+  withSubmitGuard(btn, async () => {
+    const toType = document.getElementById('transferToType').value;
+    const fromId = document.getElementById('transferFromShareholder').value;
+    let toShareholderId = document.getElementById('transferToShareholder').value;
     
-    if (!newShareholderName) {
-      showToast('Receiver name is required', 'error');
+    // Validate from/to are different
+    if (toType === 'existing' && fromId === toShareholderId) {
+      showToast('Cannot transfer shares to the same shareholder', 'error');
       return;
     }
+    
+    // If creating new shareholder, create them first
+    if (toType === 'new') {
+      const newShareholderName = document.getElementById('transferNewName').value;
+      const newShareholderEmail = document.getElementById('transferNewEmail').value;
+      
+      if (!newShareholderName) {
+        showToast('Receiver name is required', 'error');
+        return;
+      }
+      
+      try {
+        const newSh = await apiCall('/shareholders?action=create', {
+          method: 'POST',
+          body: JSON.stringify({
+            full_name: newShareholderName,
+            email: newShareholderEmail || null,
+            entity_id: state.filters.entityId || state.user.entity_id
+          })
+        });
+        toShareholderId = newSh.shareholder.id;
+      } catch (error) {
+        showToast('Failed to create new shareholder: ' + error.message, 'error');
+        return;
+      }
+    }
+    
+    const notes = buildTransferNotes();
+    
+    const payload = {
+      from_shareholder_id: fromId,
+      to_shareholder_id: toShareholderId,
+      entity_stock_type_id: document.getElementById('transferStockType').value,
+      entity_stock_series_id: document.getElementById('transferSeries').value || null,
+      shares: parseInt(document.getElementById('transferShares').value),
+      transaction_date: document.getElementById('transferDate').value || null,
+      notes
+    };
     
     try {
-      const newSh = await apiCall('/shareholders?action=create', {
+      await apiCall('/ledger?action=transfer-shares', {
         method: 'POST',
-        body: JSON.stringify({
-          full_name: newShareholderName,
-          email: newShareholderEmail || null,
-          entity_id: state.filters.entityId || state.user.entity_id
-        })
+        body: JSON.stringify(payload)
       });
-      toShareholderId = newSh.shareholder.id;
+      
+      closeModal('transferStockModal');
+      showToast('Stock transferred successfully', 'success');
+      await loadOwnership();
     } catch (error) {
-      showToast('Failed to create new shareholder: ' + error.message, 'error');
-      return;
+      showToast(error.message || 'Failed to transfer stock', 'error');
     }
-  }
-  
-  const notes = buildTransferNotes();
-  
-  const payload = {
-    from_shareholder_id: fromId,
-    to_shareholder_id: toShareholderId,
-    entity_stock_type_id: document.getElementById('transferStockType').value,
-    entity_stock_series_id: document.getElementById('transferSeries').value || null,
-    shares: parseInt(document.getElementById('transferShares').value),
-    transaction_date: document.getElementById('transferDate').value || null,
-    notes
-  };
-  
-  try {
-    await apiCall('/ledger?action=transfer-shares', {
-      method: 'POST',
-      body: JSON.stringify(payload)
-    });
-    
-    closeModal('transferStockModal');
-    showToast('Stock transferred successfully', 'success');
-    await loadOwnership();
-  } catch (error) {
-    showToast(error.message || 'Failed to transfer stock', 'error');
-  }
+  });
 }
 
 function buildTransferNotes() {
@@ -1609,35 +1630,38 @@ async function handleCancelStockTypeChange() {
 
 async function handleCancelStockSubmit(event) {
   event.preventDefault();
+  const btn = event.target.querySelector('button[type="submit"]');
   
-  const notes = [];
-  if (document.getElementById('cancelNotaryVerified').checked) notes.push('Notary Verified');
-  if (document.getElementById('cancelStockPower').checked) notes.push('Stock Power Verified');
-  if (document.getElementById('cancelLetterOfInstruction').checked) notes.push('Letter of Instruction (DV)');
-  const reason = document.getElementById('cancelNotes').value;
-  if (reason) notes.push('Reason: ' + reason);
-  
-  const payload = {
-    shareholder_id: document.getElementById('cancelShareholder').value,
-    entity_stock_type_id: document.getElementById('cancelStockType').value,
-    entity_stock_series_id: document.getElementById('cancelSeries').value || null,
-    shares: parseInt(document.getElementById('cancelShares').value),
-    transaction_date: document.getElementById('cancelDate').value || null,
-    notes: notes.join('; ') || null
-  };
-  
-  try {
-    await apiCall('/ledger?action=cancel-shares', {
-      method: 'POST',
-      body: JSON.stringify(payload)
-    });
+  withSubmitGuard(btn, async () => {
+    const notes = [];
+    if (document.getElementById('cancelNotaryVerified').checked) notes.push('Notary Verified');
+    if (document.getElementById('cancelStockPower').checked) notes.push('Stock Power Verified');
+    if (document.getElementById('cancelLetterOfInstruction').checked) notes.push('Letter of Instruction (DV)');
+    const reason = document.getElementById('cancelNotes').value;
+    if (reason) notes.push('Reason: ' + reason);
     
-    closeModal('cancelStockModal');
-    showToast('Stock cancelled successfully', 'success');
-    await loadOwnership();
-  } catch (error) {
-    showToast(error.message || 'Failed to cancel stock', 'error');
-  }
+    const payload = {
+      shareholder_id: document.getElementById('cancelShareholder').value,
+      entity_stock_type_id: document.getElementById('cancelStockType').value,
+      entity_stock_series_id: document.getElementById('cancelSeries').value || null,
+      shares: parseInt(document.getElementById('cancelShares').value),
+      transaction_date: document.getElementById('cancelDate').value || null,
+      notes: notes.join('; ') || null
+    };
+    
+    try {
+      await apiCall('/ledger?action=cancel-shares', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+      
+      closeModal('cancelStockModal');
+      showToast('Stock cancelled successfully', 'success');
+      await loadOwnership();
+    } catch (error) {
+      showToast(error.message || 'Failed to cancel stock', 'error');
+    }
+  });
 }
 
 /* ================= STOCK SPLIT (FORWARD & REVERSE) ================= */
@@ -1690,49 +1714,52 @@ async function handleSplitStockTypeChange() {
 
 async function handleSplitSubmit(event) {
   event.preventDefault();
+  const btn = event.target.querySelector('button[type="submit"]');
   
-  const direction = document.getElementById('splitDirection').value;
-  const oldShares = parseInt(document.getElementById('splitOldShares').value);
-  const newShares = parseInt(document.getElementById('splitNewShares').value);
-  
-  if (direction === 'REVERSE' && oldShares <= newShares) {
-    showToast('For a reverse split, old shares must be greater than new shares', 'warning');
-    return;
-  }
-  if (direction === 'FORWARD' && newShares <= oldShares) {
-    showToast('For a forward split, new shares must be greater than old shares', 'warning');
-    return;
-  }
+  withSubmitGuard(btn, async () => {
+    const direction = document.getElementById('splitDirection').value;
+    const oldShares = parseInt(document.getElementById('splitOldShares').value);
+    const newShares = parseInt(document.getElementById('splitNewShares').value);
+    
+    if (direction === 'REVERSE' && oldShares <= newShares) {
+      showToast('For a reverse split, old shares must be greater than new shares', 'warning');
+      return;
+    }
+    if (direction === 'FORWARD' && newShares <= oldShares) {
+      showToast('For a forward split, new shares must be greater than old shares', 'warning');
+      return;
+    }
 
-  if (!state.filters.entityId && !isSuperAdmin()) {
-    showToast('Please select an entity first', 'warning');
-    return;
-  }
+    if (!state.filters.entityId && !isSuperAdmin()) {
+      showToast('Please select an entity first', 'warning');
+      return;
+    }
 
-  const payload = {
-    entity_stock_type_id: document.getElementById('splitStockType').value,
-    entity_stock_series_id: document.getElementById('splitSeries').value || null,
-    old_shares: oldShares,
-    new_shares: newShares,
-    split_direction: direction,
-    effective_date: document.getElementById('splitEffectiveDate').value,
-    rounding: document.getElementById('splitRounding').value,																				 
-    notes: document.getElementById('splitNotes').value || null,
-  };
+    const payload = {
+      entity_stock_type_id: document.getElementById('splitStockType').value,
+      entity_stock_series_id: document.getElementById('splitSeries').value || null,
+      old_shares: oldShares,
+      new_shares: newShares,
+      split_direction: direction,
+      effective_date: document.getElementById('splitEffectiveDate').value,
+      rounding: document.getElementById('splitRounding').value,
+      notes: document.getElementById('splitNotes').value || null,
+    };
 
-  try {
-    const data = await apiCall('/ledger?action=execute-split', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
+    try {
+      const data = await apiCall('/ledger?action=execute-split', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
 
-    const label = direction === 'REVERSE' ? 'Reverse' : 'Forward';
-    showToast(`${label} split executed — ${data.split.affected_holders} shareholder(s) adjusted`, 'success');
-    closeModal('splitModal');
-    await loadOwnership();
-  } catch (error) {
-    showToast(error.message || 'Split failed', 'error');
-  }
+      const label = direction === 'REVERSE' ? 'Reverse' : 'Forward';
+      showToast(`${label} split executed — ${data.split.affected_holders} shareholder(s) adjusted`, 'success');
+      closeModal('splitModal');
+      await loadOwnership();
+    } catch (error) {
+      showToast(error.message || 'Split failed', 'error');
+    }
+  });
 }
 
 // Legacy handler kept for backward compat

@@ -212,16 +212,8 @@ async function handleCreateShareholder(event) {
   }
 
   try {
-    // Generate external_id if not provided
-    let finalExternalId = external_id;
-    if (!finalExternalId) {
-      const countResult = await query(
-        'SELECT COUNT(*) as cnt FROM shareholders WHERE entity_id = $1',
-        [targetEntityId]
-      );
-      const count = parseInt(countResult.rows[0].cnt) + 1;
-      finalExternalId = `SH-${String(count).padStart(6, '0')}`;
-    }
+    // Generate external_id as EntityID_ShareholderID after insert
+    // We'll set it after getting the shareholder ID from RETURNING
 
     const result = await query(
       `
@@ -234,7 +226,7 @@ async function handleCreateShareholder(event) {
       `,
       [
         targetEntityId,
-        finalExternalId,
+        external_id || null,
         full_name,
         email || null,
         phone || null,
@@ -248,9 +240,15 @@ async function handleCreateShareholder(event) {
       ]
     );
 
-    const shareholder = result.rows[0];
-						 
-											 
+    let shareholder = result.rows[0];
+
+    // Set external_id to EntityID_ShareholderID format
+    const generatedExternalId = `${targetEntityId}_${shareholder.id}`;
+    const updateResult = await query(
+      'UPDATE shareholders SET external_id = $1 WHERE id = $2 RETURNING *',
+      [generatedExternalId, shareholder.id]
+    );
+    shareholder = updateResult.rows[0];
 
     return json(201, { success: true, shareholder }, headers);
   } catch (e) {
