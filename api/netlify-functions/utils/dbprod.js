@@ -182,6 +182,10 @@ async function initDb() {
         await query(`CREATE INDEX IF NOT EXISTS idx_share_transactions_date ON share_transactions(transaction_date);`);
         await query(`CREATE INDEX IF NOT EXISTS idx_share_transactions_stock_type ON share_transactions(stock_type, series);`);
         await query(`CREATE INDEX IF NOT EXISTS idx_import_raw_entity_batch ON shareholder_import_raw(entity_id, import_batch_id);`);
+
+        // Audit logs table
+        const { initAuditTable } = require('./auditLog');
+        await initAuditTable();
         
         console.log('✅ Database initialization complete');
         
