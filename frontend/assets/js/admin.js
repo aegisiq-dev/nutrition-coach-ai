@@ -348,6 +348,7 @@ const AdminApp = {
     document.getElementById('shareholderCity').value = sh.city || '';
     document.getElementById('shareholderState').value = sh.state || '';
     document.getElementById('shareholderZipCode').value = sh.zip_code || '';
+    document.getElementById('shareholderCountry').value = sh.country || 'US';
     document.getElementById('shareholderType').value = sh.shareholder_type || 'INDIVIDUAL';
     document.getElementById('shareholderTaxId').value = sh.tax_id || '';
     document.getElementById('shareholderActive').checked = sh.is_active;
@@ -373,6 +374,7 @@ const AdminApp = {
       city: document.getElementById('shareholderCity').value || null,
       state: document.getElementById('shareholderState').value || null,
       zip_code: document.getElementById('shareholderZipCode').value || null,
+      country: document.getElementById('shareholderCountry').value || 'US',
       shareholder_type: document.getElementById('shareholderType').value,
       tax_id: document.getElementById('shareholderTaxId').value || null,
       is_active: document.getElementById('shareholderActive').checked,
