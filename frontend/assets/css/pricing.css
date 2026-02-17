@@ -17,13 +17,13 @@
 
 .toggle-label {
   font-size: 0.875rem;
-  color: hsl(var(--muted-foreground));
+  color: var(--muted-foreground);
   cursor: pointer;
   transition: color 0.3s ease;
 }
 
 .toggle-label.active {
-  color: hsl(var(--foreground));
+  color: var(--foreground);
   font-weight: 600;
 }
 
@@ -31,7 +31,7 @@
   position: relative;
   width: 3.5rem;
   height: 2rem;
-  background: hsl(var(--navy-700));
+  background: var(--navy-700);
   border: none;
   border-radius: 9999px;
   cursor: pointer;
@@ -39,7 +39,7 @@
 }
 
 .toggle-switch.active {
-  background: hsl(var(--primary));
+  background: var(--primary);
 }
 
 .toggle-slider {
@@ -48,7 +48,7 @@
   left: 0.25rem;
   width: 1.5rem;
   height: 1.5rem;
-  background: hsl(var(--foreground));
+  background: var(--foreground);
   border-radius: 50%;
   transition: transform 0.3s ease;
 }
@@ -60,8 +60,8 @@
 .save-badge {
   display: inline-block;
   padding: 0.125rem 0.5rem;
-  background: hsla(var(--primary), 0.2);
-  color: hsl(var(--primary));
+  background: hsl(42 65% 58% / 0.2);
+  color: var(--primary);
   border-radius: 9999px;
   font-size: 0.75rem;
   font-weight: 600;
@@ -87,7 +87,7 @@
 /* Pricing Card */
 .pricing-card {
   background: var(--gradient-card);
-  border: 1px solid hsla(var(--border), 0.5);
+  border: 1px solid hsl(220 25% 20% / 0.5);
   border-radius: 1.5rem;
   padding: 2rem;
   position: relative;
@@ -95,13 +95,13 @@
 }
 
 .pricing-card:hover {
-  border-color: hsla(var(--primary), 0.3);
+  border-color: hsl(42 65% 58% / 0.3);
   transform: translateY(-4px);
 }
 
 .pricing-card.featured {
-  border-color: hsl(var(--primary));
-  background: linear-gradient(180deg, hsla(var(--primary), 0.1) 0%, hsl(var(--navy-900)) 100%);
+  border-color: var(--primary);
+  background: linear-gradient(180deg, hsl(42 65% 58% / 0.1) 0%, var(--navy-900) 100%);
 }
 
 @media (min-width: 768px) {
@@ -122,7 +122,7 @@
   transform: translateX(-50%);
   padding: 0.375rem 1rem;
   background: var(--gradient-gold);
-  color: hsl(var(--navy-900));
+  color: var(--primary-foreground);
   font-size: 0.75rem;
   font-weight: 700;
   border-radius: 9999px;
@@ -142,13 +142,13 @@
 
 .pricing-header p {
   font-size: 0.875rem;
-  color: hsl(var(--muted-foreground));
+  color: var(--muted-foreground);
 }
 
 .pricing-price {
   margin-bottom: 2rem;
   padding-bottom: 2rem;
-  border-bottom: 1px solid hsla(var(--border), 0.5);
+  border-bottom: 1px solid hsl(220 25% 20% / 0.5);
 }
 
 .pricing-price .price {
@@ -162,7 +162,7 @@
 
 .pricing-price .period {
   font-size: 1rem;
-  color: hsl(var(--muted-foreground));
+  color: var(--muted-foreground);
 }
 
 .pricing-features {
@@ -170,7 +170,7 @@
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  margin-bottom: 2rem;
+  margin-bottom: 1.5rem;
 }
 
 .pricing-features li {
@@ -178,12 +178,22 @@
   align-items: center;
   gap: 0.75rem;
   font-size: 0.875rem;
-  color: hsl(var(--muted-foreground));
+  color: var(--muted-foreground);
 }
 
 .pricing-features li svg {
-  color: hsl(var(--primary));
+  color: var(--primary);
   flex-shrink: 0;
+}
+
+.pricing-extra-seats {
+  font-size: 0.8rem;
+  color: var(--muted-foreground);
+  margin-bottom: 1.5rem;
+  padding: 0.5rem 0.75rem;
+  background: hsl(220 30% 14% / 0.6);
+  border-radius: 0.5rem;
+  text-align: center;
 }
 
 /* Comparison Table */
@@ -212,13 +222,13 @@
 .comparison-table td {
   padding: 1rem 1.5rem;
   text-align: center;
-  border-bottom: 1px solid hsla(var(--border), 0.5);
+  border-bottom: 1px solid hsl(220 25% 20% / 0.5);
 }
 
 .comparison-table th {
-  background: hsl(var(--navy-800));
+  background: var(--navy-800);
   font-weight: 600;
-  color: hsl(var(--foreground));
+  color: var(--foreground);
 }
 
 .comparison-table th:first-child,
@@ -227,15 +237,15 @@
 }
 
 .comparison-table td {
-  color: hsl(var(--muted-foreground));
+  color: var(--muted-foreground);
 }
 
 .comparison-table td svg {
-  color: hsl(var(--primary));
+  color: var(--primary);
 }
 
 .comparison-table tbody tr:hover {
-  background: hsla(var(--navy-800), 0.5);
+  background: hsl(220 35% 10% / 0.5);
 }
 
 /* FAQ Section */
@@ -266,25 +276,25 @@
 
 .faq-item {
   background: var(--gradient-card);
-  border: 1px solid hsla(var(--border), 0.5);
+  border: 1px solid hsl(220 25% 20% / 0.5);
   border-radius: 1rem;
   padding: 1.5rem;
   transition: border-color 0.3s ease;
 }
 
 .faq-item:hover {
-  border-color: hsla(var(--primary), 0.3);
+  border-color: hsl(42 65% 58% / 0.3);
 }
 
 .faq-item h4 {
   font-size: 1rem;
   font-weight: 600;
   margin-bottom: 0.75rem;
-  color: hsl(var(--foreground));
+  color: var(--foreground);
 }
 
 .faq-item p {
   font-size: 0.875rem;
-  color: hsl(var(--muted-foreground));
+  color: var(--muted-foreground);
   line-height: 1.6;
 }

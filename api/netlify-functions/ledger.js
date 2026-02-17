@@ -598,6 +598,7 @@ async function handleSplit(event) {
       ]);
 
       adjustments.push({
+									  
         shareholder_id: holder.shareholder_id,
         pre_split_shares: currentShares,
         post_split_shares: newSharesCount,
@@ -609,7 +610,7 @@ async function handleSplit(event) {
     await query('COMMIT');
   } catch (txError) {
     await query('ROLLBACK');
-    throw txError;
+    throw txError;	   
   }
 
   // 3️⃣ Snapshot: compute total outstanding after split

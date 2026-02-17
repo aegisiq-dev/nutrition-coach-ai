@@ -192,7 +192,7 @@ function setupRoleBasedUI() {
     adminButton.classList.toggle('hidden', !isAdmin());
   }
 
-  // Show admin toolbar for managers and above (not viewers)
+  // Show toolbar for all non-viewer users
   const adminToolbar = document.getElementById('adminToolbar');
   if (adminToolbar) {
     if (isViewer()) {
@@ -202,15 +202,17 @@ function setupRoleBasedUI() {
     }
   }
 
-  // Hide Cancel Stock and Split buttons for MANAGER role (only admins/super admins see them)
-  const user = getCurrentUser();
-  if (user && (user.role === 'MANAGER' || user.role === 'USER')) {
-    const cancelBtn = document.getElementById('cancelStockBtn');
-    const reverseSplitBtn = document.getElementById('reverseSplitBtn');
-    const forwardSplitBtn = document.getElementById('forwardSplitBtn');
-    if (cancelBtn) cancelBtn.style.display = 'none';
-    if (reverseSplitBtn) reverseSplitBtn.style.display = 'none';
-    if (forwardSplitBtn) forwardSplitBtn.style.display = 'none';
+  // Corporate Actions dropdown: only admin/superadmin
+  const corporateActionsDropdown = document.getElementById('corporateActionsDropdown');
+  if (corporateActionsDropdown) {
+    const user = getCurrentUser();
+    if (user && user.role !== 'SUPER_ADMIN' && user.role !== 'ENTITY_ADMIN') {
+																
+																	   
+																	   
+      corporateActionsDropdown.style.display = 'none';
+    }
+																
   }
 
   // VIEWER: hide all action toolbar entirely
@@ -462,12 +464,7 @@ async function loadOwnership() {
 }
 
 async function preloadBookEntries() {
-																			  
-  const entityId = isSuperAdmin() ? state.filters.entityId : state.user.entity_id;
-							 
-						   
-  
-													   
+  const entityId = isSuperAdmin() ? state.filters.entityId : state.user.entity_id;													   
   const promises = state.gridData.map(async (sh) => {
     try {
       let url = `/ledger?action=list-book-entries&shareholder_id=${sh.shareholder_id}`;
@@ -1052,6 +1049,7 @@ function openShareholderModal(shareholder = null) {
     document.getElementById('formCity').value = shareholder.city || '';
     document.getElementById('formState').value = shareholder.state || '';
     document.getElementById('formZipCode').value = shareholder.zip_code || '';
+    document.getElementById('formCountry').value = shareholder.country || '';
     document.getElementById('formShareholderType').value = shareholder.shareholder_type || 'INDIVIDUAL';
     document.getElementById('formTaxId').value = shareholder.tax_id || '';
   } else {
@@ -1081,6 +1079,7 @@ async function handleShareholderSubmit(event) {
     city: document.getElementById('formCity').value || null,
     state: document.getElementById('formState').value || null,
     zip_code: document.getElementById('formZipCode').value || null,
+    country: document.getElementById('formCountry').value || null,
     shareholder_type: document.getElementById('formShareholderType').value,
     tax_id: document.getElementById('formTaxId').value || null,
     entity_id: state.filters.entityId || state.user.entity_id
@@ -1090,8 +1089,7 @@ async function handleShareholderSubmit(event) {
     payload.id = shareholderId;
   }
   
-  try {
-													
+  try {													
     await apiCall('/shareholders?action=' + (isEdit ? 'update' : 'create'), {
       method: isEdit ? 'PUT' : 'POST',
       body: JSON.stringify(payload)
@@ -1400,11 +1398,7 @@ function handleTransferToTypeChange() {
   const existingGroup = document.getElementById('existingReceiverGroup');
   const newFields = document.getElementById('newShareholderFields');
   
-  if (toType === 'existing') {
-										 
-										 
-															   
-		  
+  if (toType === 'existing') {		  
     existingGroup.style.display = 'block';
     newFields.classList.add('hidden');
   } else {
@@ -1667,10 +1661,11 @@ function openSplitModal(direction) {
   document.getElementById('splitNewShares').value = isReverse ? 1 : 2;
 
   populateStockTypeDropdown('splitStockType');
+  
   document.getElementById('splitEffectiveDate').value = new Date().toISOString().split('T')[0];
   document.getElementById('splitSeries').innerHTML = '<option value="">All Series</option>';
   document.getElementById('splitSeries').disabled = true;
-
+  
   openModal('splitModal');
 }
 
@@ -1721,7 +1716,7 @@ async function handleSplitSubmit(event) {
     new_shares: newShares,
     split_direction: direction,
     effective_date: document.getElementById('splitEffectiveDate').value,
-    rounding: document.getElementById('splitRounding').value,
+    rounding: document.getElementById('splitRounding').value,																				 
     notes: document.getElementById('splitNotes').value || null,
   };
 
@@ -1830,4 +1825,67 @@ async function loadSeriesForDropdown(stockTypeId, seriesSelect) {
     console.error('Error loading series:', error);
     seriesSelect.innerHTML = '<option value="">Error loading series</option>';
   }
+}
+
+/* ================= CORPORATE ACTIONS DROPDOWN ================= */
+function toggleCorporateActionsMenu() {
+  const menu = document.getElementById('corporateActionsMenu');
+  if (menu) menu.classList.toggle('hidden');
+}
+
+function closeCorporateActionsMenu() {
+  const menu = document.getElementById('corporateActionsMenu');
+  if (menu) menu.classList.add('hidden');
+}
+
+// Close corporate actions dropdown when clicking outside
+document.addEventListener('click', (e) => {
+  const dropdown = document.getElementById('corporateActionsDropdown');
+  if (dropdown && !dropdown.contains(e.target)) {
+    closeCorporateActionsMenu();
+  }
+});
+
+/* ================= FILE UPLOAD HANDLER ================= */
+function handleFileSelect(input, listId) {
+  const listEl = document.getElementById(listId);
+  if (!listEl) return;
+  
+  listEl.innerHTML = '';
+  const files = input.files;
+  
+  if (files.length === 0) return;
+  
+  Array.from(files).forEach((file, idx) => {
+    const item = document.createElement('div');
+    item.className = 'file-item';
+    const sizeKB = (file.size / 1024).toFixed(1);
+    item.innerHTML = `
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+        <polyline points="14 2 14 8 20 8"></polyline>
+      </svg>
+      <span class="file-name">${escapeHtml(file.name)}</span>
+      <span class="file-size">${sizeKB} KB</span>
+      <button type="button" class="file-remove" onclick="removeFile('${input.id}', ${idx}, '${listId}')">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    `;
+    listEl.appendChild(item);
+  });
+}
+
+function removeFile(inputId, fileIdx, listId) {
+  const input = document.getElementById(inputId);
+  if (!input) return;
+  
+  const dt = new DataTransfer();
+  Array.from(input.files).forEach((file, i) => {
+    if (i !== fileIdx) dt.items.add(file);
+  });
+  input.files = dt.files;
+  handleFileSelect(input, listId);
 }

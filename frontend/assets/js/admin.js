@@ -398,6 +398,7 @@ const AdminApp = {
     try {
       await API.put('/shareholders?action=update', { id, is_active: isActive });
       UI.toast(`Shareholder ${isActive ? 'activated' : 'deactivated'}`, 'success');
+			 
       await this.loadShareholders();
     } catch (error) {
       UI.toast(error.message || 'Failed to update shareholder status', 'error');
