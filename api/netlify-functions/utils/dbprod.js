@@ -173,6 +173,61 @@ async function initDb() {
         `);
         console.log('✅ Shareholder import raw table ready');
 
+        // Entity stock types table (governance-grade)
+        await query(`
+            CREATE TABLE IF NOT EXISTS entity_stock_types (
+                id SERIAL PRIMARY KEY,
+                entity_id INTEGER REFERENCES entities(id) ON DELETE CASCADE NOT NULL,
+                stock_type VARCHAR(20) NOT NULL,
+                display_name VARCHAR(255) NOT NULL,
+                supports_series BOOLEAN DEFAULT FALSE,
+                par_value NUMERIC(20,6),
+                authorized_shares NUMERIC(20,0),
+                dividend_rate NUMERIC(10,4),
+                liquidation_preference TEXT,
+                has_voting_rights BOOLEAN DEFAULT TRUE,
+                is_active BOOLEAN DEFAULT TRUE,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(entity_id, stock_type)
+            );
+        `);
+        console.log('✅ Entity stock types table ready');
+
+        // Entity stock series table
+        await query(`
+            CREATE TABLE IF NOT EXISTS entity_stock_series (
+                id SERIAL PRIMARY KEY,
+                entity_stock_type_id INTEGER REFERENCES entity_stock_types(id) ON DELETE CASCADE NOT NULL,
+                series VARCHAR(100) NOT NULL,
+                authorized_shares NUMERIC(20,0),
+                is_active BOOLEAN DEFAULT TRUE,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(entity_stock_type_id, series)
+            );
+        `);
+        console.log('✅ Entity stock series table ready');
+
+        // Add governance columns if they don't exist (migration for existing DBs)
+        const govCols = [
+            { table: 'entity_stock_types', col: 'par_value', type: 'NUMERIC(20,6)' },
+            { table: 'entity_stock_types', col: 'authorized_shares', type: 'NUMERIC(20,0)' },
+            { table: 'entity_stock_types', col: 'dividend_rate', type: 'NUMERIC(10,4)' },
+            { table: 'entity_stock_types', col: 'liquidation_preference', type: 'TEXT' },
+            { table: 'entity_stock_types', col: 'has_voting_rights', type: 'BOOLEAN DEFAULT TRUE' },
+            { table: 'entity_stock_series', col: 'authorized_shares', type: 'NUMERIC(20,0)' }
+        ];
+        for (const g of govCols) {
+            await query(`
+                DO $$ BEGIN
+                    ALTER TABLE ${g.table} ADD COLUMN ${g.col} ${g.type};
+                EXCEPTION WHEN duplicate_column THEN NULL;
+                END $$;
+            `);
+        }
+        console.log('✅ Governance columns ensured');
+
         // Create indexes for performance
         await query(`CREATE INDEX IF NOT EXISTS idx_users_entity_id ON users(entity_id);`);
         await query(`CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);`);
@@ -182,6 +237,8 @@ async function initDb() {
         await query(`CREATE INDEX IF NOT EXISTS idx_share_transactions_date ON share_transactions(transaction_date);`);
         await query(`CREATE INDEX IF NOT EXISTS idx_share_transactions_stock_type ON share_transactions(stock_type, series);`);
         await query(`CREATE INDEX IF NOT EXISTS idx_import_raw_entity_batch ON shareholder_import_raw(entity_id, import_batch_id);`);
+        await query(`CREATE INDEX IF NOT EXISTS idx_entity_stock_types_entity ON entity_stock_types(entity_id);`);
+        await query(`CREATE INDEX IF NOT EXISTS idx_entity_stock_series_type ON entity_stock_series(entity_stock_type_id);`);
 
         // Audit logs table
         const { initAuditTable } = require('./auditLog');
