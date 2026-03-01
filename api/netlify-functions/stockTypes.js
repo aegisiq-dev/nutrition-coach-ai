@@ -5,7 +5,10 @@ const { authMiddleware, requireRole, enforceEntityScope } = require('./middlewar
 function json(statusCode, body, extraHeaders = {}) {
   return {
     statusCode,
+			  
     headers: { 'Content-Type': 'application/json', ...extraHeaders },
+					  
+	  
     body: JSON.stringify(body),
   };
 }
@@ -16,6 +19,7 @@ function parseBody(event) {
   catch { throw new Error('Invalid JSON in request body'); }
 }
 
+															  
 function resolveTargetEntityId(user, providedEntityId) {
   if ((user.role || '').toUpperCase() === 'SUPER_ADMIN') {
     return providedEntityId || user.entity_id;
@@ -23,6 +27,7 @@ function resolveTargetEntityId(user, providedEntityId) {
   return user.entity_id;
 }
 
+									 
 function normTypeCode(v) {
   return String(v || '').trim().toUpperCase();
 }
@@ -31,8 +36,11 @@ const ALLOWED_TYPE_CODES = new Set(['COMMON', 'PREFERRED', 'WARRANT']);
 
 function normalizeSupportsSeries(stock_type, supports_series) {
   const code = normTypeCode(stock_type);
+																   
   if (code === 'PREFERRED' || code === 'WARRANT') return true;
+										 
   if (code === 'COMMON') return false;
+												
   return Boolean(supports_series);
 }
 
@@ -59,7 +67,7 @@ async function getIssuedShareCount(entityStockTypeId) {
 }
 
 // Check if shares exist using legacy stock_type column (fallback)
-async function getIssuedShareCountLegacy(entityId, stockType) {
+async function getIssuedShareCount(entityId, entityStockTypeId) {
   const res = await query(`
     SELECT COALESCE(SUM(
       CASE
@@ -69,21 +77,23 @@ async function getIssuedShareCountLegacy(entityId, stockType) {
       END
     ), 0) AS issued
     FROM share_transactions
-    WHERE entity_id = $1 AND UPPER(stock_type) = $2
-  `, [entityId, normTypeCode(stockType)]);
-  return parseFloat(res.rows[0].issued || 0);
+    WHERE entity_id = $1 AND entity_stock_type_id = $2
+  `, [entityId, entityStockTypeId]);
+  return res.rows[0].issued || 0;
 }
 
 async function checkGovernanceLock(stockTypeRow) {
-  // Check via entity_stock_type_id first, then fallback to legacy
-  let issued = await getIssuedShareCount(stockTypeRow.id);
-  if (issued <= 0) {
-    issued = await getIssuedShareCountLegacy(stockTypeRow.entity_id, stockTypeRow.stock_type);
-  }
+  const issued = await getIssuedShareCount(
+    stockTypeRow.entity_id,
+    stockTypeRow.id
+  );
+
   return issued > 0;
 }
 
+
 exports.handler = async (event) => {
+																			 
   if (event.httpMethod === 'OPTIONS') {
     return json(200, { success: true }, {
       'Access-Control-Allow-Origin': '*',
@@ -128,6 +138,7 @@ exports.handler = async (event) => {
 
 // ------------------------------------
 // GET: list-types (with issued shares computed from ledger)
+												  
 // ------------------------------------
 async function handleListTypes(event, params) {
   const auth = await authMiddleware(event);
@@ -142,13 +153,16 @@ async function handleListTypes(event, params) {
   }
 
   const result = await query(`
+	 
     SELECT id, entity_id, stock_type, display_name, supports_series,
            par_value, authorized_shares, dividend_rate, liquidation_preference,
            has_voting_rights, is_active, created_at, updated_at
     FROM entity_stock_types
     WHERE entity_id = $1
     ORDER BY stock_type
+	  
   `, [entityId]);
+	
 
   // Compute issued shares for each type
   const stockTypes = [];
@@ -186,6 +200,7 @@ async function handleGetType(event, params) {
 
 // ------------------------------------
 // POST: create-type (with governance fields)
+																			   
 // ------------------------------------
 async function handleCreateType(event) {
   const auth = await authMiddleware(event);
@@ -213,6 +228,7 @@ async function handleCreateType(event) {
   }
   if (!display_name) return json(400, { success: false, error: 'display_name is required' }, headers);
 
+												  
   const supports_series = normalizeSupportsSeries(stock_type, body.supports_series);
   const par_value = body.par_value !== undefined && body.par_value !== '' ? parseFloat(body.par_value) : null;
   const authorized_shares = body.authorized_shares !== undefined && body.authorized_shares !== '' ? parseInt(body.authorized_shares) : null;
@@ -221,6 +237,7 @@ async function handleCreateType(event) {
   const has_voting_rights = body.has_voting_rights === undefined ? true : Boolean(body.has_voting_rights);
 
   const result = await query(`
+	 
     INSERT INTO entity_stock_types (entity_id, stock_type, display_name, supports_series, par_value, authorized_shares, dividend_rate, liquidation_preference, has_voting_rights, is_active)
     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
     ON CONFLICT (entity_id, stock_type)
@@ -235,13 +252,17 @@ async function handleCreateType(event) {
       is_active = EXCLUDED.is_active,
       updated_at = NOW()
     RETURNING *
+	  
   `, [entityId, stock_type, display_name, supports_series, par_value, authorized_shares, dividend_rate, liquidation_preference, has_voting_rights, is_active]);
+	
 
   return json(201, { success: true, stock_type: result.rows[0] }, headers);
 }
 
 // ------------------------------------
 // PUT: update-type (with governance lock enforcement)
+															
+																					
 // ------------------------------------
 async function handleUpdateType(event) {
   const auth = await authMiddleware(event);
@@ -303,6 +324,7 @@ async function handleUpdateType(event) {
   }
 
   if (body.supports_series !== undefined) {
+																			
     const normalized = normalizeSupportsSeries(row.stock_type, body.supports_series);
     i++; fields.push(`supports_series = $${i}`); values.push(Boolean(normalized));
   }
@@ -333,6 +355,7 @@ async function handleUpdateType(event) {
 
   if (!fields.length) return json(400, { success: false, error: 'No fields to update' }, headers);
 
+																							  
   const turningOffSeries =
     body.supports_series !== undefined &&
     Boolean(row.supports_series) === true &&
@@ -367,6 +390,8 @@ async function handleUpdateType(event) {
 
 // ------------------------------------
 // PUT: deactivate-type
+			   
+										   
 // ------------------------------------
 async function handleDeactivateType(event) {
   const auth = await authMiddleware(event);
@@ -395,6 +420,7 @@ async function handleDeactivateType(event) {
       [id]
     );
 
+																	 
     await query(
       `UPDATE entity_stock_series SET is_active = FALSE, updated_at = NOW() WHERE entity_stock_type_id = $1`,
       [id]
@@ -410,6 +436,7 @@ async function handleDeactivateType(event) {
 
 // ------------------------------------
 // GET: list-series
+															  
 // ------------------------------------
 async function handleListSeries(event, params) {
   const auth = await authMiddleware(event);
@@ -433,17 +460,21 @@ async function handleListSeries(event, params) {
   }
 
   const seriesRes = await query(`
+	 
     SELECT id, entity_stock_type_id, series, authorized_shares, is_active, created_at, updated_at
     FROM entity_stock_series
     WHERE entity_stock_type_id = $1
     ORDER BY series
+	  
   `, [entity_stock_type_id]);
+	
 
   return json(200, { success: true, supports_series: st.supports_series, series: seriesRes.rows }, headers);
 }
 
 // ------------------------------------
 // POST: create-series (with authorized_shares)
+													 
 // ------------------------------------
 async function handleCreateSeries(event) {
   const auth = await authMiddleware(event);
@@ -480,6 +511,7 @@ async function handleCreateSeries(event) {
   }
 
   const res = await query(`
+	 
     INSERT INTO entity_stock_series (entity_stock_type_id, series, authorized_shares, is_active)
     VALUES ($1, $2, $3, $4)
     ON CONFLICT (entity_stock_type_id, series)
@@ -488,13 +520,16 @@ async function handleCreateSeries(event) {
       is_active = EXCLUDED.is_active,
       updated_at = NOW()
     RETURNING *
+	  
   `, [entity_stock_type_id, series, authorized_shares, is_active]);
+	
 
   return json(201, { success: true, series: res.rows[0] }, headers);
 }
 
 // ------------------------------------
 // PUT: update-series
+									
 // ------------------------------------
 async function handleUpdateSeries(event) {
   const auth = await authMiddleware(event);
@@ -509,11 +544,14 @@ async function handleUpdateSeries(event) {
   if (!id) return json(400, { success: false, error: 'id is required' }, headers);
 
   const existing = await query(`
+	 
     SELECT es.*, est.entity_id
     FROM entity_stock_series es
     JOIN entity_stock_types est ON est.id = es.entity_stock_type_id
     WHERE es.id = $1
+	  
   `, [id]);
+	
   if (!existing.rows.length) return json(404, { success: false, error: 'Series not found' }, headers);
 
   const row = existing.rows[0];
@@ -555,6 +593,8 @@ async function handleUpdateSeries(event) {
 
 // ------------------------------------
 // PUT: deactivate-series
+			   
+						   
 // ------------------------------------
 async function handleDeactivateSeries(event) {
   const auth = await authMiddleware(event);
@@ -569,11 +609,14 @@ async function handleDeactivateSeries(event) {
   if (!id) return json(400, { success: false, error: 'id is required' }, headers);
 
   const existing = await query(`
+	 
     SELECT es.*, est.entity_id
     FROM entity_stock_series es
     JOIN entity_stock_types est ON est.id = es.entity_stock_type_id
     WHERE es.id = $1
+	  
   `, [id]);
+	
   if (!existing.rows.length) return json(404, { success: false, error: 'Series not found' }, headers);
 
   const row = existing.rows[0];

@@ -299,6 +299,7 @@ async function handleDeleteEntity(event, params) {
       return json(200, { success:true, message:'Entity deactivated (has active users)' }, headers);
     }
 
+												   
     await query('UPDATE entities SET is_active = FALSE, updated_at = CURRENT_TIMESTAMP WHERE id = $1', [id]);
     await logAudit({ user_id: user.id, user_email: user.email, user_role: user.role, entity_id: parseInt(id), action: 'DEACTIVATE_ENTITY', resource_type: 'ENTITY', resource_id: id, ip_address: getClientIp(event) });
     return json(200, { success:true, message:'Entity deactivated' }, headers);

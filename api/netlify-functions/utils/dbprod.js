@@ -240,6 +240,130 @@ async function initDb() {
         await query(`CREATE INDEX IF NOT EXISTS idx_entity_stock_types_entity ON entity_stock_types(entity_id);`);
         await query(`CREATE INDEX IF NOT EXISTS idx_entity_stock_series_type ON entity_stock_series(entity_stock_type_id);`);
 
+        // Transaction documents table (metadata for files in Supabase Storage)
+await query(`
+  CREATE TABLE IF NOT EXISTS transaction_documents (
+    id SERIAL PRIMARY KEY,
+
+    transaction_id INTEGER NOT NULL,
+    entity_id INTEGER NOT NULL,
+
+    file_name TEXT NOT NULL,
+    file_path TEXT NOT NULL,
+    file_size BIGINT,
+    content_type TEXT,
+
+    uploaded_by INTEGER,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_tx_docs_transaction
+      FOREIGN KEY (transaction_id)
+      REFERENCES share_transactions(id)
+      ON DELETE CASCADE,
+
+    CONSTRAINT fk_tx_docs_entity
+      FOREIGN KEY (entity_id)
+      REFERENCES entities(id)
+      ON DELETE CASCADE,
+
+    CONSTRAINT fk_tx_docs_user
+      FOREIGN KEY (uploaded_by)
+      REFERENCES users(id)
+      ON DELETE SET NULL
+  );
+`);
+
+await query(`
+  CREATE INDEX IF NOT EXISTS idx_transaction_docs_txn
+  ON transaction_documents(transaction_id, entity_id);
+`);
+
+await query(`
+  CREATE INDEX IF NOT EXISTS idx_transaction_docs_entity
+  ON transaction_documents(entity_id);
+`);
+        // Stock certificates table
+        await query(`
+          CREATE TABLE IF NOT EXISTS stock_certificates (
+            id SERIAL PRIMARY KEY,
+            entity_id INTEGER NOT NULL REFERENCES entities(id) ON DELETE RESTRICT,
+            shareholder_id INTEGER NOT NULL REFERENCES shareholders(id) ON DELETE RESTRICT,
+            share_transaction_id INTEGER REFERENCES share_transactions(id) ON DELETE SET NULL,
+            entity_stock_type_id INTEGER REFERENCES entity_stock_types(id) ON DELETE RESTRICT,
+            entity_stock_series_id INTEGER REFERENCES entity_stock_series(id) ON DELETE SET NULL,
+            certificate_number VARCHAR(100) NOT NULL,
+            shares NUMERIC(20,4) NOT NULL,
+            issue_date DATE NOT NULL DEFAULT CURRENT_DATE,
+            status VARCHAR(20) NOT NULL DEFAULT 'ISSUED',
+            cancelled_at TIMESTAMP,
+            cancelled_reason TEXT,
+            replaced_by_certificate_id INTEGER REFERENCES stock_certificates(id) ON DELETE SET NULL,
+            signed_by_name TEXT,
+            signed_by_title TEXT,
+            countersigned_by_name TEXT,
+            countersigned_by_title TEXT,
+            pdf_path TEXT,
+            created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+          );
+        `);
+        console.log('✅ Stock certificates table ready');
+
+        // Certificate sequences table (per-entity sequential numbering)
+        await query(`
+          CREATE TABLE IF NOT EXISTS certificate_sequences (
+            entity_id INTEGER PRIMARY KEY REFERENCES entities(id) ON DELETE CASCADE,
+            next_seq BIGINT NOT NULL DEFAULT 1,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+          );
+        `);
+        console.log('✅ Certificate sequences table ready');
+
+        // Certificate indexes
+        await query(`CREATE UNIQUE INDEX IF NOT EXISTS ux_cert_entity_number ON stock_certificates(entity_id, certificate_number);`);
+        await query(`CREATE INDEX IF NOT EXISTS idx_cert_shareholder ON stock_certificates(shareholder_id);`);
+        await query(`CREATE INDEX IF NOT EXISTS idx_cert_entity ON stock_certificates(entity_id);`);
+        await query(`CREATE INDEX IF NOT EXISTS idx_cert_status ON stock_certificates(status);`);
+
+        // Add lost certificate columns (migration for existing DBs)
+        const lostCertCols = [
+            { col: 'lost_certificate_number', type: 'TEXT' },
+            { col: 'lost_certificate_id', type: 'INTEGER REFERENCES stock_certificates(id) ON DELETE SET NULL' },
+        ];
+        for (const lc of lostCertCols) {
+            await query(`
+                DO $$ BEGIN
+                    ALTER TABLE stock_certificates ADD COLUMN ${lc.col} ${lc.type};
+                EXCEPTION WHEN duplicate_column THEN NULL;
+                END $$;
+            `);
+        }
+        await query(`CREATE INDEX IF NOT EXISTS idx_cert_lost_number ON stock_certificates(lost_certificate_number);`);
+        await query(`CREATE INDEX IF NOT EXISTS idx_cert_lost_id ON stock_certificates(lost_certificate_id);`);
+        console.log('✅ Lost certificate columns ensured');
+
+        // Certificate documents table (affidavits etc.)
+        await query(`
+          CREATE TABLE IF NOT EXISTS certificate_documents (
+            id SERIAL PRIMARY KEY,
+            entity_id INTEGER NOT NULL REFERENCES entities(id) ON DELETE RESTRICT,
+            certificate_id INTEGER REFERENCES stock_certificates(id) ON DELETE SET NULL,
+            lost_certificate_id INTEGER REFERENCES stock_certificates(id) ON DELETE SET NULL,
+            replacement_certificate_id INTEGER REFERENCES stock_certificates(id) ON DELETE SET NULL,
+            document_type TEXT NOT NULL CHECK (document_type IN ('LOST_CERTIFICATE_AFFIDAVIT')),
+            title TEXT NOT NULL DEFAULT 'Lost Certificate Affidavit',
+            pdf_path TEXT,
+            created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+          );
+        `);
+        await query(`CREATE INDEX IF NOT EXISTS idx_cert_docs_entity ON certificate_documents(entity_id);`);
+        await query(`CREATE INDEX IF NOT EXISTS idx_cert_docs_certificate ON certificate_documents(certificate_id);`);
+        await query(`CREATE INDEX IF NOT EXISTS idx_cert_docs_lost ON certificate_documents(lost_certificate_id);`);
+        await query(`CREATE INDEX IF NOT EXISTS idx_cert_docs_replacement ON certificate_documents(replacement_certificate_id);`);
+        console.log('✅ Certificate documents table ready');
+
         // Audit logs table
         const { initAuditTable } = require('./auditLog');
         await initAuditTable();

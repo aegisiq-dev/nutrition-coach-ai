@@ -2,6 +2,7 @@
 const { query } = require('./utils/db');
 const { authMiddleware, requireRole, enforceEntityScope } = require('./middleware/auth');
 const { logAudit, getClientIp } = require('./utils/auditLog');
+const { autoGenerateCertificate, cancelCertificatesForHolding } = require('./utils/certificateUtils');
 
 function json(statusCode, body, extraHeaders = {}) {
   return {
@@ -37,6 +38,7 @@ exports.handler = async (event) => {
       if (action === 'transfer-shares') return await handleTransfer(event);
       if (action === 'cancel-shares') return await handleCancel(event);
       if (action === 'execute-split') return await handleSplit(event);
+      if (action === 'update-document-urls') return await handleUpdateDocumentUrls(event);
       return json(400, { success:false, error:'Invalid action' });
     }
 
@@ -202,7 +204,7 @@ async function handleIssue(event) {
 
   // Validate stock type
   const typeRes = await query(
-    `SELECT id, entity_id, supports_series, is_active
+    `SELECT id, entity_id, supports_series, is_active, authorized_shares
      FROM entity_stock_types
      WHERE id = $1`,
     [entity_stock_type_id]
@@ -222,25 +224,70 @@ async function handleIssue(event) {
   }
 
   // Validate series rules
+  let seriesAuthorizedShares = null;
   if (st.supports_series) {
     if (!entity_stock_series_id) {
       return json(400, { success:false, error:'Series is required for this stock type' }, headers);
     }
 
     const sRes = await query(
-      `
-      SELECT id
-      FROM entity_stock_series
-      WHERE id = $1 AND entity_stock_type_id = $2 AND is_active = TRUE
-      `,
+      `SELECT id, authorized_shares
+			   
+       FROM entity_stock_series
+       WHERE id = $1 AND entity_stock_type_id = $2 AND is_active = TRUE`,
+		
       [entity_stock_series_id, entity_stock_type_id]
     );
 
     if (!sRes.rows.length) {
       return json(400, { success:false, error:'Invalid or inactive series' }, headers);
     }
+    seriesAuthorizedShares = sRes.rows[0].authorized_shares;
   } else if (entity_stock_series_id) {
     return json(400, { success:false, error:'Series not allowed for this stock type' }, headers);
+  }
+
+  // ── Authorized Shares Validation ──
+  // Use series-level limit if set, otherwise fall back to class-level
+  const authorizedLimit = seriesAuthorizedShares !== null && seriesAuthorizedShares !== undefined
+    ? parseFloat(seriesAuthorizedShares)
+    : (st.authorized_shares !== null && st.authorized_shares !== undefined ? parseFloat(st.authorized_shares) : null);
+
+  if (authorizedLimit !== null && authorizedLimit > 0) {
+    // Calculate current outstanding: ISSUANCE adds, CANCELLATION/FORFEITURE subtracts
+    const outstandingRes = await query(`
+      SELECT COALESCE(SUM(
+        CASE
+          WHEN transaction_type = 'ISSUANCE' THEN shares
+          WHEN transaction_type IN ('CANCELLATION', 'FORFEITURE') THEN shares
+          ELSE 0
+        END
+      ), 0) AS outstanding
+      FROM share_transactions
+      WHERE entity_id = $1
+        AND entity_stock_type_id = $2
+        ${entity_stock_series_id && seriesAuthorizedShares !== null ? 'AND entity_stock_series_id = $3' : ''}
+    `, entity_stock_series_id && seriesAuthorizedShares !== null
+      ? [user.entity_id, entity_stock_type_id, entity_stock_series_id]
+      : [user.entity_id, entity_stock_type_id]
+    );
+
+    const currentOutstanding = parseFloat(outstandingRes.rows[0].outstanding || 0);
+    const newShares = parseFloat(shares);
+
+    if (currentOutstanding + newShares > authorizedLimit) {
+      return json(400, {
+        success: false,
+        error: `Cannot issue ${newShares.toLocaleString()} shares. Current outstanding: ${currentOutstanding.toLocaleString()}, Authorized limit: ${authorizedLimit.toLocaleString()}. Available: ${(authorizedLimit - currentOutstanding).toLocaleString()}.`,
+        error_code: 'ERR_EXCEEDS_AUTHORIZED_SHARES',
+        details: {
+          authorized: authorizedLimit,
+          outstanding: currentOutstanding,
+          requested: newShares,
+          available: authorizedLimit - currentOutstanding
+        }
+      }, headers);
+    }
   }
 
   const result = await query(
@@ -283,7 +330,34 @@ async function handleIssue(event) {
     ip_address: getClientIp(event),
   });
 
-  return json(201, { success:true, transaction: result.rows[0] }, headers);
+  // Auto-generate stock certificate for this issuance
+  let certificate = null;
+  try {
+    certificate = await autoGenerateCertificate({
+      entityId: user.entity_id,
+      shareholderId: shareholder_id,
+      shareTransactionId: result.rows[0].id,
+      entityStockTypeId: entity_stock_type_id,
+      entityStockSeriesId: entity_stock_series_id || null,
+      shares,
+      issueDate: transaction_date || null,
+      createdBy: user.id,
+    });
+
+    if (certificate) {
+      await logAudit({
+        user_id: user.id, user_email: user.email, user_role: user.role,
+        entity_id: user.entity_id, action: 'AUTO_GENERATE_CERTIFICATE',
+        resource_type: 'STOCK_CERTIFICATE', resource_id: certificate.id,
+        details: { certificate_number: certificate.certificate_number, shareholder_id, shares, trigger: 'ISSUANCE' },
+        ip_address: getClientIp(event),
+      });
+    }
+  } catch (certErr) {
+    console.error('Auto-certificate generation failed (non-fatal):', certErr.message);
+  }
+
+  return json(201, { success:true, transaction: result.rows[0], certificate }, headers);
 }
 
 /* =====================================================
@@ -420,11 +494,92 @@ async function handleTransfer(event) {
     ip_address: getClientIp(event),
   });
 
+  // Auto-cancel sender's certificates and issue new certificate for receiver
+  let cancelledCerts = [];
+  let newCertificate = null;
+  try {
+    // Cancel all ISSUED certificates for sender's holding in this stock type/series
+    cancelledCerts = await cancelCertificatesForHolding({
+      entityId: user.entity_id,
+      shareholderId: from_shareholder_id,
+      entityStockTypeId: entity_stock_type_id,
+      entityStockSeriesId: entity_stock_series_id || null,
+      reason: `Cancelled due to share transfer to shareholder #${to_shareholder_id}`,
+    });
+
+    for (const cc of cancelledCerts) {
+      await logAudit({
+        user_id: user.id, user_email: user.email, user_role: user.role,
+        entity_id: user.entity_id, action: 'AUTO_CANCEL_CERTIFICATE',
+        resource_type: 'STOCK_CERTIFICATE', resource_id: cc.id,
+        details: { certificate_number: cc.certificate_number, trigger: 'TRANSFER', transfer_to: to_shareholder_id },
+        ip_address: getClientIp(event),
+      });
+    }
+
+    // Issue new certificate for the receiver
+    newCertificate = await autoGenerateCertificate({
+      entityId: user.entity_id,
+      shareholderId: to_shareholder_id,
+      shareTransactionId: inResult.rows[0].id,
+      entityStockTypeId: entity_stock_type_id,
+      entityStockSeriesId: entity_stock_series_id || null,
+      shares: sharesNum,
+      issueDate: txDate || null,
+      createdBy: user.id,
+    });
+
+    if (newCertificate) {
+      // Link cancelled certs to the replacement
+      for (const cc of cancelledCerts) {
+        await query('UPDATE stock_certificates SET replaced_by_certificate_id = $1 WHERE id = $2', [newCertificate.id, cc.id]);
+      }
+
+      await logAudit({
+        user_id: user.id, user_email: user.email, user_role: user.role,
+        entity_id: user.entity_id, action: 'AUTO_GENERATE_CERTIFICATE',
+        resource_type: 'STOCK_CERTIFICATE', resource_id: newCertificate.id,
+        details: { certificate_number: newCertificate.certificate_number, shareholder_id: to_shareholder_id, shares: sharesNum, trigger: 'TRANSFER' },
+        ip_address: getClientIp(event),
+      });
+
+      // Check if sender still has remaining shares and issue a new cert for remaining balance
+      const remainingBalance = currentBalance - sharesNum;
+      if (remainingBalance > 0) {
+        const senderCert = await autoGenerateCertificate({
+          entityId: user.entity_id,
+          shareholderId: from_shareholder_id,
+          shareTransactionId: outResult.rows[0].id,
+          entityStockTypeId: entity_stock_type_id,
+          entityStockSeriesId: entity_stock_series_id || null,
+          shares: remainingBalance,
+          issueDate: txDate || null,
+          createdBy: user.id,
+        });
+        if (senderCert) {
+          await logAudit({
+            user_id: user.id, user_email: user.email, user_role: user.role,
+            entity_id: user.entity_id, action: 'AUTO_GENERATE_CERTIFICATE',
+            resource_type: 'STOCK_CERTIFICATE', resource_id: senderCert.id,
+            details: { certificate_number: senderCert.certificate_number, shareholder_id: from_shareholder_id, shares: remainingBalance, trigger: 'TRANSFER_REMAINDER' },
+            ip_address: getClientIp(event),
+          });
+        }
+      }
+    }
+  } catch (certErr) {
+    console.error('Auto-certificate transfer handling failed (non-fatal):', certErr.message);
+  }
+
   return json(201, { 
     success:true, 
     transactions: {
       transfer_out: outResult.rows[0],
       transfer_in: inResult.rows[0]
+    },
+    certificates: {
+      cancelled: cancelledCerts.map(c => c.certificate_number),
+      new_certificate: newCertificate
     }
   }, headers);
 }
@@ -664,4 +819,56 @@ async function handleSplit(event) {
       adjustments,
     }
   }, headers);
+}
+
+/* =====================================================
+   POST: Update Document URLs on a Transaction
+===================================================== */
+async function handleUpdateDocumentUrls(event) {
+  const auth = await authMiddleware(event);
+  if (auth.statusCode) return auth;
+  const { user, headers } = auth;
+
+  const canUpdate = requireRole(['SUPER_ADMIN', 'ADMIN', 'ENTITY_ADMIN', 'MANAGER'])(user);
+  if (!canUpdate) return json(403, { success:false, error:'Forbidden' }, headers);
+
+  const body = parseBody(event);
+  const { transaction_id, document_urls } = body;
+
+  if (!transaction_id || !document_urls || !Array.isArray(document_urls)) {
+    return json(400, { success:false, error:'transaction_id and document_urls array required' }, headers);
+  }
+
+  // Verify transaction belongs to user's entity
+  const txCheck = await query(
+    'SELECT id, entity_id FROM share_transactions WHERE id = $1',
+    [transaction_id]
+  );
+
+  if (!txCheck.rows.length) {
+    return json(404, { success:false, error:'Transaction not found' }, headers);
+  }
+
+  if (!enforceEntityScope(user, txCheck.rows[0].entity_id)) {
+    return json(403, { success:false, error:'Forbidden' }, headers);
+  }
+
+  // Append to existing document_urls (don't overwrite)
+  const result = await query(
+    `UPDATE share_transactions 
+     SET document_urls = COALESCE(document_urls, '{}') || $1::text[]
+     WHERE id = $2
+     RETURNING id, document_urls`,
+    [document_urls, transaction_id]
+  );
+
+  await logAudit({
+    user_id: user.id, user_email: user.email, user_role: user.role,
+    entity_id: user.entity_id, action: 'UPDATE_DOCUMENT_URLS',
+    resource_type: 'SHARE_TRANSACTION', resource_id: transaction_id,
+    details: { document_urls },
+    ip_address: getClientIp(event),
+  });
+
+  return json(200, { success:true, transaction: result.rows[0] }, headers);
 }

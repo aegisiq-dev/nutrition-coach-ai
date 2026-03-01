@@ -373,6 +373,7 @@ async function handleDeleteShareholder(event, params) {
     );
     
     if (parseInt(txCheck.rows[0].cnt) > 0) {
+											   
       await query(
         'UPDATE shareholders SET is_active = FALSE, updated_at = CURRENT_TIMESTAMP WHERE id = $1',
         [id]
@@ -387,6 +388,7 @@ async function handleDeleteShareholder(event, params) {
       return json(200, { success: true, message: 'Shareholder deactivated (has transactions)' }, headers);
     }
 
+									 
     await query('DELETE FROM shareholders WHERE id = $1', [id]);
     await logAudit({
       user_id: user.id, user_email: user.email, user_role: user.role,
