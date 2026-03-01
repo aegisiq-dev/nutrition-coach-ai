@@ -277,6 +277,7 @@ const AdminApp = {
     if (this.state.currentTab === 'shareholders') this.loadShareholders();
     else if (this.state.currentTab === 'stock-types') this.loadStockTypes();
     else if (this.state.currentTab === 'users') this.loadUsers();
+    else if (this.state.currentTab === 'certificates') this.loadCertificates();
   },
 
   /* ---- SHAREHOLDERS ---- */
