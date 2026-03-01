@@ -1,5 +1,5 @@
 // api/netlify-functions/ledger.js
-const { query } = require('./utils/db');
+const { query, withTransaction } = require('./utils/db');
 const { authMiddleware, requireRole, enforceEntityScope } = require('./middleware/auth');
 const { logAudit, getClientIp } = require('./utils/auditLog');
 const { autoGenerateCertificate, cancelCertificatesForHolding } = require('./utils/certificateUtils');
@@ -742,8 +742,7 @@ async function handleSplit(event) {
   const adjustments = [];
 
   // 2️⃣ Wrap all inserts in a DB transaction for atomicity
-  await query('BEGIN');
-  try {
+  await withTransaction(async (client) => {
     for (const holder of holdersResult.rows) {
       const currentShares = parseFloat(holder.current_shares);
       let newSharesCount;
@@ -759,7 +758,7 @@ async function handleSplit(event) {
       const adjustment = newSharesCount - currentShares;
       if (adjustment === 0) continue;
 
-      const insertResult = await query(`
+      const insertResult = await client.query(`
         INSERT INTO share_transactions (
           entity_id, shareholder_id, transaction_type, transaction_date,
           entity_stock_type_id, entity_stock_series_id, shares, notes, created_by
@@ -778,7 +777,6 @@ async function handleSplit(event) {
       ]);
 
       adjustments.push({
-									  
         shareholder_id: holder.shareholder_id,
         pre_split_shares: currentShares,
         post_split_shares: newSharesCount,
@@ -786,12 +784,7 @@ async function handleSplit(event) {
         transaction: insertResult.rows[0],
       });
     }
-
-    await query('COMMIT');
-  } catch (txError) {
-    await query('ROLLBACK');
-    throw txError;	   
-  }
+  });
 
   // 3️⃣ Snapshot: compute total outstanding after split
   const totalOutstandingAfter = adjustments.reduce(

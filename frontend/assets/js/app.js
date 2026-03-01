@@ -93,25 +93,38 @@ function logout() {
 /* ================= API HELPER ================= */
 async function apiCall(path, options = {}) {
   const token = getAuthToken();
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 30000); // 30s timeout
   
-  const res = await fetch(`${API_BASE_URL}${path}`, {
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    ...options,
-  });
+  try {
+    const res = await fetch(`${API_BASE_URL}${path}`, {
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      signal: controller.signal,
+      ...options,
+    });
 
-  if (res.status === 401) {
-    logout();
-    return null;
-  }
+    clearTimeout(timeoutId);
 
-  const data = await res.json();
-  if (!res.ok || data.success === false) {
-    throw new Error(data.error || 'API Error');
+    if (res.status === 401) {
+      logout();
+      return null;
+    }
+
+    const data = await res.json();
+    if (!res.ok || data.success === false) {
+      throw new Error(data.error || 'API Error');
+    }
+    return data;
+  } catch (error) {
+    clearTimeout(timeoutId);
+    if (error.name === 'AbortError') {
+      throw new Error('Request timed out. Please try again.');
+    }
+    throw error;
   }
-  return data;
 }
 
 /* ================= INITIALIZATION ================= */

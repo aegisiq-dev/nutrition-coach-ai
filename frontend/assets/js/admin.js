@@ -46,16 +46,21 @@ const Auth = {
 const API = {
   async request(path, options = {}) {
     const token = Auth.getToken();
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 30000); // 30s timeout
+
     const config = {
       headers: {
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...options.headers
       },
+      signal: controller.signal,
       ...options
     };
     try {
       const res = await fetch(`${CONFIG.API_BASE_URL}${path}`, config);
+      clearTimeout(timeoutId);
       if (res.status === 401 && !path.includes('/stripe')) { Auth.logout(); return null; }
 
       const contentType = res.headers.get('content-type');
@@ -69,6 +74,10 @@ const API = {
       if (!res.ok || data.success === false) throw new Error(data.error || 'API Error');
       return data;
     } catch (error) {
+      clearTimeout(timeoutId);
+      if (error.name === 'AbortError') {
+        throw new Error('Request timed out. Please try again.');
+      }
       console.error('API Error:', error);
       throw error;
     }

@@ -1,5 +1,5 @@
 // api/netlify-functions/stockTypes.js
-const { query } = require('./utils/db');
+const { query, withTransaction } = require('./utils/db');
 const { authMiddleware, requireRole, enforceEntityScope } = require('./middleware/auth');
 
 function json(statusCode, body, extraHeaders = {}) {
@@ -361,8 +361,7 @@ async function handleUpdateType(event) {
     Boolean(row.supports_series) === true &&
     Boolean(normalizeSupportsSeries(row.stock_type, body.supports_series)) === false;
 
-  await query('BEGIN');
-  try {
+  const result = await withTransaction(async (client) => {
     i++; values.push(id);
 
     const qText = `
@@ -371,21 +370,19 @@ async function handleUpdateType(event) {
       WHERE id = $${i}
       RETURNING *
     `;
-    const updated = await query(qText, values);
+    const updated = await client.query(qText, values);
 
     if (turningOffSeries) {
-      await query(
+      await client.query(
         `UPDATE entity_stock_series SET is_active = FALSE, updated_at = NOW() WHERE entity_stock_type_id = $1`,
         [id]
       );
     }
 
-    await query('COMMIT');
-    return json(200, { success: true, stock_type: updated.rows[0] }, headers);
-  } catch (e) {
-    await query('ROLLBACK');
-    throw e;
-  }
+    return updated.rows[0];
+  });
+
+  return json(200, { success: true, stock_type: result }, headers);
 }
 
 // ------------------------------------
@@ -413,25 +410,21 @@ async function handleDeactivateType(event) {
     return json(403, { success: false, error: 'Forbidden: Cannot manage this entity' }, headers);
   }
 
-  await query('BEGIN');
-  try {
-    const updated = await query(
+  const result = await withTransaction(async (client) => {
+    const updated = await client.query(
       `UPDATE entity_stock_types SET is_active = FALSE, updated_at = NOW() WHERE id = $1 RETURNING *`,
       [id]
     );
 
-																	 
-    await query(
+    await client.query(
       `UPDATE entity_stock_series SET is_active = FALSE, updated_at = NOW() WHERE entity_stock_type_id = $1`,
       [id]
     );
 
-    await query('COMMIT');
-    return json(200, { success: true, stock_type: updated.rows[0] }, headers);
-  } catch (e) {
-    await query('ROLLBACK');
-    throw e;
-  }
+    return updated.rows[0];
+  });
+
+  return json(200, { success: true, stock_type: result }, headers);
 }
 
 // ------------------------------------
