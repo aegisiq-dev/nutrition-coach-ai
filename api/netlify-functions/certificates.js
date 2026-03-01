@@ -2,7 +2,7 @@
 // Stock Certificate management: generate, list, cancel, reissue, download PDF
 // Architecture: Frontend → Netlify → Neon DB + Supabase Storage
 
-const { query } = require('./utils/db');
+const { query, withTransaction } = require('./utils/db');
 const { authMiddleware, requireRole, enforceEntityScope } = require('./middleware/auth');
 const { logAudit, getClientIp } = require('./utils/auditLog');
 
@@ -298,12 +298,11 @@ exports.handler = async (event) => {
         seriesName = serRes.rows[0]?.series || null;
       }
 
-      // Generate certificate number inside transaction
-      await query('BEGIN');
-      try {
-        const certNumber = await generateCertificateNumber(entityId, entity.name, abbrevStockType(stockType.stock_type));
+      // Generate certificate number inside transaction (using dedicated client)
+      const cert = await withTransaction(async (client) => {
+        const certNumber = await generateCertificateNumber(client, entityId, entity.name, abbrevStockType(stockType.stock_type));
 
-        const insertRes = await query(`
+        const insertRes = await client.query(`
           INSERT INTO stock_certificates (
             entity_id, shareholder_id, share_transaction_id,
             entity_stock_type_id, entity_stock_series_id,
@@ -322,9 +321,8 @@ exports.handler = async (event) => {
           user.id,
         ]);
 
-        await query('COMMIT');
-
-        const cert = insertRes.rows[0];
+        return insertRes.rows[0];
+      });
 
         // Generate and upload PDF (non-blocking, best-effort)
         const shAddress = [shareholder.address, shareholder.city, shareholder.state, shareholder.zip_code, shareholder.country].filter(Boolean).join(', ');
@@ -334,7 +332,7 @@ exports.handler = async (event) => {
           const pdfBuffer = await generateCertificatePdf({
             entity_name: entity.name,
             entity_address: eAddress,
-            certificate_number: certNumber,
+            certificate_number: cert.certificate_number,
             shareholder_name: shareholder.full_name,
             shareholder_address: shAddress,
             shares,
@@ -345,7 +343,7 @@ exports.handler = async (event) => {
             countersigned_by_name, countersigned_by_title,
           });
 
-          const pdfPath = `certificates/${entityId}/${certNumber}.pdf`;
+          const pdfPath = `certificates/${entityId}/${cert.certificate_number}.pdf`;
           await uploadPdfToStorage(pdfPath, pdfBuffer);
           await query('UPDATE stock_certificates SET pdf_path = $1 WHERE id = $2', [pdfPath, cert.id]);
           cert.pdf_path = pdfPath;
@@ -357,15 +355,11 @@ exports.handler = async (event) => {
           user_id: user.id, user_email: user.email, user_role: user.role,
           entity_id: entityId, action: 'GENERATE_CERTIFICATE',
           resource_type: 'STOCK_CERTIFICATE', resource_id: cert.id,
-          details: { certificate_number: certNumber, shareholder_id, shares, stock_type: stockType.display_name },
+          details: { certificate_number: cert.certificate_number, shareholder_id, shares, stock_type: stockType.display_name },
           ip_address: getClientIp(event),
         });
 
         return json(201, { success: true, certificate: cert }, headers);
-      } catch (err) {
-        await query('ROLLBACK');
-        throw err;
-      }
     }
 
     /* ===== POST: Cancel certificate ===== */
@@ -440,18 +434,17 @@ exports.handler = async (event) => {
         seriesName = serRes.rows[0]?.series || null;
       }
 
-      await query('BEGIN');
-      try {
+      const newCert = await withTransaction(async (client) => {
         // Cancel old certificate
-        await query(
+        await client.query(
           `UPDATE stock_certificates SET status = 'CANCELLED', cancelled_at = NOW(), cancelled_reason = $1, updated_at = NOW() WHERE id = $2`,
           [reason || 'Replaced by reissued certificate', certificate_id]
         );
 
         // Generate new certificate
-        const newCertNumber = await generateCertificateNumber(oldCert.entity_id, oldCert.entity_name, abbrevStockType(oldCert.stock_type));
+        const newCertNumber = await generateCertificateNumber(client, oldCert.entity_id, oldCert.entity_name, abbrevStockType(oldCert.stock_type));
 
-        const insertRes = await query(`
+        const insertRes = await client.query(`
           INSERT INTO stock_certificates (
             entity_id, shareholder_id, share_transaction_id,
             entity_stock_type_id, entity_stock_series_id,
@@ -470,12 +463,13 @@ exports.handler = async (event) => {
           user.id,
         ]);
 
-        const newCert = insertRes.rows[0];
+        const nc = insertRes.rows[0];
 
         // Link old → new
-        await query('UPDATE stock_certificates SET replaced_by_certificate_id = $1 WHERE id = $2', [newCert.id, certificate_id]);
+        await client.query('UPDATE stock_certificates SET replaced_by_certificate_id = $1 WHERE id = $2', [nc.id, certificate_id]);
 
-        await query('COMMIT');
+        return nc;
+      });
 
         // Generate PDF for new certificate
         const shAddress = [shareholder.address, shareholder.city, shareholder.state, shareholder.zip_code, shareholder.country].filter(Boolean).join(', ');
@@ -485,7 +479,7 @@ exports.handler = async (event) => {
           const pdfBuffer = await generateCertificatePdf({
             entity_name: oldCert.entity_name,
             entity_address: eAddress,
-            certificate_number: newCertNumber,
+            certificate_number: newCert.certificate_number,
             shareholder_name: shareholder.full_name,
             shareholder_address: shAddress,
             shares: targetShares,
@@ -498,7 +492,7 @@ exports.handler = async (event) => {
             countersigned_by_title: oldCert.countersigned_by_title,
           });
 
-          const pdfPath = `certificates/${oldCert.entity_id}/${newCertNumber}.pdf`;
+          const pdfPath = `certificates/${oldCert.entity_id}/${newCert.certificate_number}.pdf`;
           await uploadPdfToStorage(pdfPath, pdfBuffer);
           await query('UPDATE stock_certificates SET pdf_path = $1 WHERE id = $2', [pdfPath, newCert.id]);
           newCert.pdf_path = pdfPath;
@@ -510,15 +504,11 @@ exports.handler = async (event) => {
           user_id: user.id, user_email: user.email, user_role: user.role,
           entity_id: oldCert.entity_id, action: 'REISSUE_CERTIFICATE',
           resource_type: 'STOCK_CERTIFICATE', resource_id: newCert.id,
-          details: { old_certificate_id: certificate_id, old_number: oldCert.certificate_number, new_number: newCertNumber, reason },
+          details: { old_certificate_id: certificate_id, old_number: oldCert.certificate_number, new_number: newCert.certificate_number, reason },
           ip_address: getClientIp(event),
         });
 
         return json(201, { success: true, old_certificate_id: certificate_id, new_certificate: newCert }, headers);
-      } catch (err) {
-        await query('ROLLBACK');
-        throw err;
-      }
     }
 
     /* ===== POST: Report Lost Certificate (mark old REPLACED + create new with lost_certificate_* fields) ===== */
@@ -557,12 +547,11 @@ exports.handler = async (event) => {
         seriesName = serRes.rows[0]?.series || null;
       }
 
-      await query('BEGIN');
-      try {
+      const newCert = await withTransaction(async (client) => {
         // Generate new replacement certificate
-        const newCertNumber = await generateCertificateNumber(lostCert.entity_id, lostCert.entity_name, abbrevStockType(lostCert.stock_type));
+        const newCertNumber = await generateCertificateNumber(client, lostCert.entity_id, lostCert.entity_name, abbrevStockType(lostCert.stock_type));
 
-        const insertRes = await query(`
+        const insertRes = await client.query(`
           INSERT INTO stock_certificates (
             entity_id, shareholder_id, share_transaction_id,
             entity_stock_type_id, entity_stock_series_id,
@@ -583,15 +572,16 @@ exports.handler = async (event) => {
           user.id,
         ]);
 
-        const newCert = insertRes.rows[0];
+        const nc = insertRes.rows[0];
 
         // Mark old certificate as REPLACED with reason LOST
-        await query(
+        await client.query(
           `UPDATE stock_certificates SET status = 'REPLACED', cancelled_at = NOW(), cancelled_reason = 'LOST', replaced_by_certificate_id = $1, updated_at = NOW() WHERE id = $2`,
-          [newCert.id, certificate_id]
+          [nc.id, certificate_id]
         );
 
-        await query('COMMIT');
+        return nc;
+      });
 
         // Generate PDF for replacement certificate
         const shAddress = [shareholder.address, shareholder.city, shareholder.state, shareholder.zip_code, shareholder.country].filter(Boolean).join(', ');
@@ -601,7 +591,7 @@ exports.handler = async (event) => {
           const pdfBuffer = await generateCertificatePdf({
             entity_name: lostCert.entity_name,
             entity_address: eAddress,
-            certificate_number: newCertNumber,
+            certificate_number: newCert.certificate_number,
             shareholder_name: shareholder.full_name,
             shareholder_address: shAddress,
             shares: lostCert.shares,
@@ -615,7 +605,7 @@ exports.handler = async (event) => {
             lost_certificate_number: lostCert.certificate_number,
           });
 
-          const pdfPath = `certificates/${lostCert.entity_id}/${newCertNumber}.pdf`;
+          const pdfPath = `certificates/${lostCert.entity_id}/${newCert.certificate_number}.pdf`;
           await uploadPdfToStorage(pdfPath, pdfBuffer);
           await query('UPDATE stock_certificates SET pdf_path = $1 WHERE id = $2', [pdfPath, newCert.id]);
           newCert.pdf_path = pdfPath;
@@ -627,15 +617,11 @@ exports.handler = async (event) => {
           user_id: user.id, user_email: user.email, user_role: user.role,
           entity_id: lostCert.entity_id, action: 'REPORT_LOST_CERTIFICATE',
           resource_type: 'STOCK_CERTIFICATE', resource_id: newCert.id,
-          details: { lost_certificate_id: certificate_id, lost_number: lostCert.certificate_number, new_number: newCertNumber },
+          details: { lost_certificate_id: certificate_id, lost_number: lostCert.certificate_number, new_number: newCert.certificate_number },
           ip_address: getClientIp(event),
         });
 
         return json(201, { success: true, lost_certificate_id: certificate_id, new_certificate: newCert }, headers);
-      } catch (err) {
-        await query('ROLLBACK');
-        throw err;
-      }
     }
 
     /* ===== POST: Generate Lost Certificate Affidavit PDF ===== */

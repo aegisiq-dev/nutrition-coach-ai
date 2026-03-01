@@ -2,7 +2,7 @@
  * Shared Certificate Utilities
  * Used by both certificates.js and ledger.js for certificate generation
  */
-const { query } = require('./db');
+const { query, withTransaction } = require('./db');
 
 const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -43,22 +43,26 @@ function numberToWords(n) {
  * Generate certificate number transactionally (race-safe)
  * MUST be called within an active transaction (BEGIN already called)
  */
-async function generateCertificateNumber(entityId, entityPrefix, stockTypeAbbrev) {
+/**
+ * Generate certificate number using a dedicated client (for use inside withTransaction).
+ * @param {object} client - pg Client from withTransaction callback
+ */
+async function generateCertificateNumber(client, entityId, entityPrefix, stockTypeAbbrev) {
   // Ensure sequence row exists
-  await query(
+  await client.query(
     `INSERT INTO certificate_sequences (entity_id, next_seq) VALUES ($1, 1) ON CONFLICT (entity_id) DO NOTHING`,
     [entityId]
   );
 
   // Lock and get next sequence
-  const seqRes = await query(
+  const seqRes = await client.query(
     `SELECT next_seq FROM certificate_sequences WHERE entity_id = $1 FOR UPDATE`,
     [entityId]
   );
   const seq = Number(seqRes.rows[0].next_seq);
 
   // Increment
-  await query(
+  await client.query(
     `UPDATE certificate_sequences SET next_seq = next_seq + 1, updated_at = NOW() WHERE entity_id = $1`,
     [entityId]
   );
@@ -253,12 +257,11 @@ async function autoGenerateCertificate({
       seriesName = serRes.rows[0]?.series || null;
     }
 
-    // Generate certificate number inside transaction
-    await query('BEGIN');
-    try {
-      const certNumber = await generateCertificateNumber(entityId, entity.name, abbrevStockType(stockType.stock_type));
+    // Use withTransaction for proper client-based transaction
+    const cert = await withTransaction(async (client) => {
+      const certNumber = await generateCertificateNumber(client, entityId, entity.name, abbrevStockType(stockType.stock_type));
 
-      const insertRes = await query(`
+      const insertRes = await client.query(`
         INSERT INTO stock_certificates (
           entity_id, shareholder_id, share_transaction_id,
           entity_stock_type_id, entity_stock_series_id,
@@ -273,40 +276,35 @@ async function autoGenerateCertificate({
         createdBy,
       ]);
 
-      await query('COMMIT');
-      const cert = insertRes.rows[0];
+      return insertRes.rows[0];
+    });
 
-      // Generate and upload PDF (best-effort, non-blocking)
-      const shAddress = [shareholder.address, shareholder.city, shareholder.state, shareholder.zip_code, shareholder.country].filter(Boolean).join(', ');
-      const eAddress = [entity.address, entity.city, entity.state, entity.zip_code, entity.country].filter(Boolean).join(', ');
+    // Generate and upload PDF (best-effort, non-blocking)
+    const shAddress = [shareholder.address, shareholder.city, shareholder.state, shareholder.zip_code, shareholder.country].filter(Boolean).join(', ');
+    const eAddress = [entity.address, entity.city, entity.state, entity.zip_code, entity.country].filter(Boolean).join(', ');
 
-      try {
-        const pdfBuffer = await generateCertificatePdf({
-          entity_name: entity.name,
-          entity_address: eAddress,
-          certificate_number: certNumber,
-          shareholder_name: shareholder.full_name,
-          shareholder_address: shAddress,
-          shares,
-          stock_type: stockType.display_name,
-          stock_series: seriesName,
-          issue_date: cert.issue_date,
-        });
+    try {
+      const pdfBuffer = await generateCertificatePdf({
+        entity_name: entity.name,
+        entity_address: eAddress,
+        certificate_number: cert.certificate_number,
+        shareholder_name: shareholder.full_name,
+        shareholder_address: shAddress,
+        shares,
+        stock_type: stockType.display_name,
+        stock_series: seriesName,
+        issue_date: cert.issue_date,
+      });
 
-        const pdfPath = `certificates/${entityId}/${certNumber}.pdf`;
-        await uploadPdfToStorage(pdfPath, pdfBuffer);
-        await query('UPDATE stock_certificates SET pdf_path = $1 WHERE id = $2', [pdfPath, cert.id]);
-        cert.pdf_path = pdfPath;
-      } catch (pdfErr) {
-        console.error('Auto-cert PDF generation error (non-fatal):', pdfErr.message);
-      }
-
-      return cert;
-    } catch (err) {
-      await query('ROLLBACK');
-      console.error('Auto-cert generation failed:', err.message);
-      return null;
+      const pdfPath = `certificates/${entityId}/${cert.certificate_number}.pdf`;
+      await uploadPdfToStorage(pdfPath, pdfBuffer);
+      await query('UPDATE stock_certificates SET pdf_path = $1 WHERE id = $2', [pdfPath, cert.id]);
+      cert.pdf_path = pdfPath;
+    } catch (pdfErr) {
+      console.error('Auto-cert PDF generation error (non-fatal):', pdfErr.message);
     }
+
+    return cert;
   } catch (err) {
     console.error('Auto-cert error:', err.message);
     return null;
