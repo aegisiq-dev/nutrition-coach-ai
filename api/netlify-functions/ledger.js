@@ -494,78 +494,136 @@ async function handleTransfer(event) {
     ip_address: getClientIp(event),
   });
 
-  // Auto-cancel sender's certificates and issue new certificate for receiver
+  // ── FIFO Certificate Allocation & Reissuance ──
+  // Per transfer-agent model: cancel affected certs, reissue remainder + transferred
   let cancelledCerts = [];
-  let newCertificate = null;
+  let newReceiverCert = null;
+  let newSenderCerts = [];
   try {
-    // Cancel all ISSUED certificates for sender's holding in this stock type/series
-    cancelledCerts = await cancelCertificatesForHolding({
-      entityId: user.entity_id,
-      shareholderId: from_shareholder_id,
-      entityStockTypeId: entity_stock_type_id,
-      entityStockSeriesId: entity_stock_series_id || null,
-      reason: `Cancelled due to share transfer to shareholder #${to_shareholder_id}`,
-    });
+    // 1. Fetch sender's ISSUED certificates for this stock type/series, ordered FIFO
+    const senderCertsRes = await query(`
+      SELECT id, certificate_number, shares, original_issue_date, issue_date,
+             entity_stock_type_id, entity_stock_series_id, shareholder_id,
+             signed_by_name, signed_by_title, countersigned_by_name, countersigned_by_title
+      FROM stock_certificates
+      WHERE entity_id = $1 AND shareholder_id = $2 AND entity_stock_type_id = $3
+        ${entity_stock_series_id ? 'AND entity_stock_series_id = $4' : 'AND entity_stock_series_id IS NULL'}
+        AND status = 'ISSUED'
+      ORDER BY COALESCE(original_issue_date, issue_date) ASC, id ASC
+    `, entity_stock_series_id
+      ? [user.entity_id, from_shareholder_id, entity_stock_type_id, entity_stock_series_id]
+      : [user.entity_id, from_shareholder_id, entity_stock_type_id]
+    );
 
-    for (const cc of cancelledCerts) {
+    const senderCerts = senderCertsRes.rows;
+    let remaining = sharesNum;
+
+    // 2. FIFO allocation: determine which certs are fully/partially consumed
+    const allocations = []; // { cert, usedShares, remainderShares }
+    for (const cert of senderCerts) {
+      if (remaining <= 0) break;
+      const certShares = parseFloat(cert.shares);
+      const used = Math.min(certShares, remaining);
+      allocations.push({
+        cert,
+        usedShares: used,
+        remainderShares: certShares - used,
+        originalIssueDate: cert.original_issue_date || cert.issue_date,
+      });
+      remaining -= used;
+    }
+
+    // 3. Cancel all affected certificates
+    for (const alloc of allocations) {
+      await query(
+        `UPDATE stock_certificates SET status = 'CANCELLED', cancelled_at = NOW(), cancelled_reason = $1, updated_at = NOW() WHERE id = $2`,
+        [`Cancelled for transfer of ${alloc.usedShares} shares to shareholder #${to_shareholder_id}`, alloc.cert.id]
+      );
+      cancelledCerts.push(alloc.cert);
+
       await logAudit({
         user_id: user.id, user_email: user.email, user_role: user.role,
         entity_id: user.entity_id, action: 'AUTO_CANCEL_CERTIFICATE',
-        resource_type: 'STOCK_CERTIFICATE', resource_id: cc.id,
-        details: { certificate_number: cc.certificate_number, trigger: 'TRANSFER', transfer_to: to_shareholder_id },
+        resource_type: 'STOCK_CERTIFICATE', resource_id: alloc.cert.id,
+        details: { certificate_number: alloc.cert.certificate_number, trigger: 'TRANSFER', transfer_to: to_shareholder_id, shares_used: alloc.usedShares },
         ip_address: getClientIp(event),
       });
     }
 
-    // Issue new certificate for the receiver
-    newCertificate = await autoGenerateCertificate({
+    // 4. Issue remainder certificates back to sender (one per partially-consumed cert)
+    for (const alloc of allocations) {
+      if (alloc.remainderShares > 0) {
+        const remainderCert = await autoGenerateCertificate({
+          entityId: user.entity_id,
+          shareholderId: from_shareholder_id,
+          shareTransactionId: outResult.rows[0].id,
+          entityStockTypeId: entity_stock_type_id,
+          entityStockSeriesId: entity_stock_series_id || null,
+          shares: alloc.remainderShares,
+          issueDate: null, // certificate_issue_date = today
+          createdBy: user.id,
+          // New fields for date preservation
+          originalIssueDate: alloc.originalIssueDate,
+          transferDate: null, // No transfer - same owner
+          sourceCertificateId: alloc.cert.id,
+        });
+        if (remainderCert) {
+          newSenderCerts.push(remainderCert);
+          // Link cancelled cert to its remainder
+          await query('UPDATE stock_certificates SET replaced_by_certificate_id = $1 WHERE id = $2', [remainderCert.id, alloc.cert.id]);
+
+          await logAudit({
+            user_id: user.id, user_email: user.email, user_role: user.role,
+            entity_id: user.entity_id, action: 'AUTO_GENERATE_CERTIFICATE',
+            resource_type: 'STOCK_CERTIFICATE', resource_id: remainderCert.id,
+            details: {
+              certificate_number: remainderCert.certificate_number,
+              shareholder_id: from_shareholder_id,
+              shares: alloc.remainderShares,
+              trigger: 'TRANSFER_REMAINDER',
+              source_certificate: alloc.cert.certificate_number,
+              original_issue_date: alloc.originalIssueDate,
+            },
+            ip_address: getClientIp(event),
+          });
+        }
+      }
+    }
+
+    // 5. Issue NEW certificate for receiver (never merge with existing certs)
+    // The original_issue_date of the FIRST consumed cert is used as lineage
+    const firstAllocDate = allocations.length > 0 ? allocations[0].originalIssueDate : null;
+    newReceiverCert = await autoGenerateCertificate({
       entityId: user.entity_id,
       shareholderId: to_shareholder_id,
       shareTransactionId: inResult.rows[0].id,
       entityStockTypeId: entity_stock_type_id,
       entityStockSeriesId: entity_stock_series_id || null,
       shares: sharesNum,
-      issueDate: txDate || null,
+      issueDate: null, // certificate_issue_date = today
       createdBy: user.id,
+      // New fields
+      originalIssueDate: firstAllocDate,
+      transferDate: txDate,
+      sourceCertificateId: allocations.length > 0 ? allocations[0].cert.id : null,
     });
 
-    if (newCertificate) {
-      // Link cancelled certs to the replacement
-      for (const cc of cancelledCerts) {
-        await query('UPDATE stock_certificates SET replaced_by_certificate_id = $1 WHERE id = $2', [newCertificate.id, cc.id]);
-      }
-
+    if (newReceiverCert) {
       await logAudit({
         user_id: user.id, user_email: user.email, user_role: user.role,
         entity_id: user.entity_id, action: 'AUTO_GENERATE_CERTIFICATE',
-        resource_type: 'STOCK_CERTIFICATE', resource_id: newCertificate.id,
-        details: { certificate_number: newCertificate.certificate_number, shareholder_id: to_shareholder_id, shares: sharesNum, trigger: 'TRANSFER' },
+        resource_type: 'STOCK_CERTIFICATE', resource_id: newReceiverCert.id,
+        details: {
+          certificate_number: newReceiverCert.certificate_number,
+          shareholder_id: to_shareholder_id,
+          shares: sharesNum,
+          trigger: 'TRANSFER',
+          original_issue_date: firstAllocDate,
+          transfer_date: txDate,
+          source_certificates: cancelledCerts.map(c => c.certificate_number),
+        },
         ip_address: getClientIp(event),
       });
-
-      // Check if sender still has remaining shares and issue a new cert for remaining balance
-      const remainingBalance = currentBalance - sharesNum;
-      if (remainingBalance > 0) {
-        const senderCert = await autoGenerateCertificate({
-          entityId: user.entity_id,
-          shareholderId: from_shareholder_id,
-          shareTransactionId: outResult.rows[0].id,
-          entityStockTypeId: entity_stock_type_id,
-          entityStockSeriesId: entity_stock_series_id || null,
-          shares: remainingBalance,
-          issueDate: txDate || null,
-          createdBy: user.id,
-        });
-        if (senderCert) {
-          await logAudit({
-            user_id: user.id, user_email: user.email, user_role: user.role,
-            entity_id: user.entity_id, action: 'AUTO_GENERATE_CERTIFICATE',
-            resource_type: 'STOCK_CERTIFICATE', resource_id: senderCert.id,
-            details: { certificate_number: senderCert.certificate_number, shareholder_id: from_shareholder_id, shares: remainingBalance, trigger: 'TRANSFER_REMAINDER' },
-            ip_address: getClientIp(event),
-          });
-        }
-      }
     }
   } catch (certErr) {
     console.error('Auto-certificate transfer handling failed (non-fatal):', certErr.message);
@@ -579,7 +637,8 @@ async function handleTransfer(event) {
     },
     certificates: {
       cancelled: cancelledCerts.map(c => c.certificate_number),
-      new_certificate: newCertificate
+      sender_new: newSenderCerts.map(c => ({ id: c.id, certificate_number: c.certificate_number, shares: c.shares })),
+      receiver_new: newReceiverCert,
     }
   }, headers);
 }

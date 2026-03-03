@@ -307,10 +307,13 @@ exports.handler = async (event) => {
             entity_id, shareholder_id, share_transaction_id,
             entity_stock_type_id, entity_stock_series_id,
             certificate_number, shares, issue_date, status,
+            original_issue_date,
             signed_by_name, signed_by_title,
             countersigned_by_name, countersigned_by_title,
             created_by
-          ) VALUES ($1,$2,$3,$4,$5,$6,$7,COALESCE($8::date, CURRENT_DATE),'ISSUED',$9,$10,$11,$12,$13)
+          ) VALUES ($1,$2,$3,$4,$5,$6,$7,COALESCE($8::date, CURRENT_DATE),'ISSUED',
+                    COALESCE($8::date, CURRENT_DATE),
+                    $9,$10,$11,$12,$13)
           RETURNING *
         `, [
           entityId, shareholder_id, share_transaction_id || null,
@@ -449,15 +452,19 @@ exports.handler = async (event) => {
             entity_id, shareholder_id, share_transaction_id,
             entity_stock_type_id, entity_stock_series_id,
             certificate_number, shares, issue_date, status,
+            original_issue_date, source_certificate_id,
             signed_by_name, signed_by_title,
             countersigned_by_name, countersigned_by_title,
             created_by
-          ) VALUES ($1,$2,$3,$4,$5,$6,$7,CURRENT_DATE,'ISSUED',$8,$9,$10,$11,$12)
+          ) VALUES ($1,$2,$3,$4,$5,$6,$7,CURRENT_DATE,'ISSUED',
+                    COALESCE($8::date, CURRENT_DATE), $9,
+                    $10,$11,$12,$13,$14)
           RETURNING *
         `, [
           oldCert.entity_id, targetShareholderId, oldCert.share_transaction_id,
           oldCert.entity_stock_type_id, oldCert.entity_stock_series_id,
           newCertNumber, targetShares,
+          oldCert.original_issue_date || oldCert.issue_date, certificate_id,
           oldCert.signed_by_name, oldCert.signed_by_title,
           oldCert.countersigned_by_name, oldCert.countersigned_by_title,
           user.id,
@@ -556,16 +563,20 @@ exports.handler = async (event) => {
             entity_id, shareholder_id, share_transaction_id,
             entity_stock_type_id, entity_stock_series_id,
             certificate_number, shares, issue_date, status,
+            original_issue_date, source_certificate_id,
             signed_by_name, signed_by_title,
             countersigned_by_name, countersigned_by_title,
             lost_certificate_number, lost_certificate_id,
             created_by
-          ) VALUES ($1,$2,$3,$4,$5,$6,$7,CURRENT_DATE,'ISSUED',$8,$9,$10,$11,$12,$13,$14)
+          ) VALUES ($1,$2,$3,$4,$5,$6,$7,CURRENT_DATE,'ISSUED',
+                    COALESCE($8::date, CURRENT_DATE), $9,
+                    $10,$11,$12,$13,$14,$15,$16)
           RETURNING *
         `, [
           lostCert.entity_id, lostCert.shareholder_id, lostCert.share_transaction_id,
           lostCert.entity_stock_type_id, lostCert.entity_stock_series_id,
           newCertNumber, lostCert.shares,
+          lostCert.original_issue_date || lostCert.issue_date, lostCert.id,
           signed_by_name || lostCert.signed_by_name, signed_by_title || lostCert.signed_by_title,
           countersigned_by_name || lostCert.countersigned_by_name, countersigned_by_title || lostCert.countersigned_by_title,
           lostCert.certificate_number, lostCert.id,

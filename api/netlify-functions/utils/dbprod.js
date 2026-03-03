@@ -354,6 +354,25 @@ await query(`
         await query(`CREATE INDEX IF NOT EXISTS idx_cert_lost_id ON stock_certificates(lost_certificate_id);`);
         console.log('✅ Lost certificate columns ensured');
 
+        // Add certificate date tracking & source lineage columns (transfer agent model)
+        const certDateCols = [
+            { col: 'original_issue_date', type: 'DATE' },
+            { col: 'transfer_date', type: 'DATE' },
+            { col: 'source_certificate_id', type: 'INTEGER REFERENCES stock_certificates(id) ON DELETE SET NULL' },
+        ];
+        for (const dc of certDateCols) {
+            await query(`
+                DO $$ BEGIN
+                    ALTER TABLE stock_certificates ADD COLUMN ${dc.col} ${dc.type};
+                EXCEPTION WHEN duplicate_column THEN NULL;
+                END $$;
+            `);
+        }
+        // Backfill original_issue_date from issue_date where NULL
+        await query(`UPDATE stock_certificates SET original_issue_date = issue_date WHERE original_issue_date IS NULL`);
+        await query(`CREATE INDEX IF NOT EXISTS idx_cert_source ON stock_certificates(source_certificate_id);`);
+        console.log('✅ Certificate date/source lineage columns ensured');
+
         // Certificate documents table (affidavits etc.)
         await query(`
           CREATE TABLE IF NOT EXISTS certificate_documents (

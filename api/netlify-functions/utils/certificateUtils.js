@@ -232,7 +232,8 @@ async function uploadPdfToStorage(filePath, pdfBuffer) {
 async function autoGenerateCertificate({
   entityId, shareholderId, shareTransactionId,
   entityStockTypeId, entityStockSeriesId,
-  shares, issueDate, createdBy
+  shares, issueDate, createdBy,
+  originalIssueDate, transferDate, sourceCertificateId,
 }) {
   try {
     // Get entity info
@@ -261,18 +262,25 @@ async function autoGenerateCertificate({
     const cert = await withTransaction(async (client) => {
       const certNumber = await generateCertificateNumber(client, entityId, entity.name, abbrevStockType(stockType.stock_type));
 
+      // Determine dates: original_issue_date preserves lineage, transfer_date marks ownership change
+      const effectiveOriginalDate = originalIssueDate || issueDate || null; // fallback to issue date for new issuances
+
       const insertRes = await client.query(`
         INSERT INTO stock_certificates (
           entity_id, shareholder_id, share_transaction_id,
           entity_stock_type_id, entity_stock_series_id,
           certificate_number, shares, issue_date, status,
+          original_issue_date, transfer_date, source_certificate_id,
           created_by
-        ) VALUES ($1,$2,$3,$4,$5,$6,$7,COALESCE($8::date, CURRENT_DATE),'ISSUED',$9)
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,COALESCE($8::date, CURRENT_DATE),'ISSUED',
+                  COALESCE($9::date, COALESCE($8::date, CURRENT_DATE)), $10::date, $11,
+                  $12)
         RETURNING *
       `, [
         entityId, shareholderId, shareTransactionId,
         entityStockTypeId, entityStockSeriesId || null,
         certNumber, shares, issueDate || null,
+        effectiveOriginalDate, transferDate || null, sourceCertificateId || null,
         createdBy,
       ]);
 
