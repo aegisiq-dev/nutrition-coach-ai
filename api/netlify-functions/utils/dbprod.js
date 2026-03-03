@@ -310,6 +310,17 @@ await query(`
         `);
         console.log('✅ Stock certificates table ready');
 
+        // Ensure status check constraint includes REPLACED
+        await query(`
+          DO $$ BEGIN
+            ALTER TABLE stock_certificates DROP CONSTRAINT IF EXISTS stock_certificates_status_check;
+            ALTER TABLE stock_certificates ADD CONSTRAINT stock_certificates_status_check
+              CHECK (status IN ('ISSUED', 'CANCELLED', 'REPLACED'));
+          EXCEPTION WHEN others THEN NULL;
+          END $$;
+        `);
+        console.log('✅ Stock certificates status constraint updated');
+
         // Certificate sequences table (per-entity sequential numbering)
         await query(`
           CREATE TABLE IF NOT EXISTS certificate_sequences (
