@@ -79,7 +79,7 @@ document.addEventListener('DOMContentLoaded', function() {
       this.textContent = 'Redirecting to checkout...';
 
       try {
-        const res = await fetch(`${API_BASE_URL}/stripe?action=create-checkout`, {
+        const res = await fetch(`${API_BASE_URL}/billing?action=create-checkout`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
