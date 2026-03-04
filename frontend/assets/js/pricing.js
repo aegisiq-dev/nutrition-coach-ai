@@ -48,10 +48,12 @@ document.addEventListener('DOMContentLoaded', function() {
       subscribeButtons.forEach(btn => {
         const plan = btn.dataset.plan;
         btn.dataset.period = isAnnual ? 'annual' : 'monthly';
-        if (plan === 'professional') {
-          btn.textContent = isAnnual ? 'Subscribe — $159/mo' : 'Subscribe — $199/mo';
-        } else if (plan === 'business') {
-          btn.textContent = isAnnual ? 'Subscribe — $319/mo' : 'Subscribe — $399/mo';
+        if (plan === 'starter') {
+          btn.textContent = isAnnual ? 'Subscribe — $15/mo' : 'Subscribe — $19/mo';
+        } else if (plan === 'professional') {
+          btn.textContent = isAnnual ? 'Subscribe — $47/mo' : 'Subscribe — $59/mo';
+        } else if (plan === 'corporate') {
+          btn.textContent = isAnnual ? 'Subscribe — $199/mo' : 'Subscribe — $249/mo';
         }
       });
     });
