@@ -7,79 +7,34 @@
     <meta name="description" content="Compliance-grade stock ledger pricing. Starter, Professional, and Corporate plans for startups, growing companies, and law firms. Certificate issuance, audit trails, and governance documentation.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  
   <link rel="stylesheet" href="/assets/css/shared.css">
   <link rel="stylesheet" href="/assets/css/pricing.css">
 </head>
 <body>
   <!-- Header -->
-  <header class="header">
-    <nav class="nav-container">
-      <div class="nav-content">
-        <img src="/assets/brand/logo.svg" alt="AegisIQ Stock Ledger" class="logo-img" />
-        
-        <!-- Desktop Navigation -->
-        <div class="nav-links">
-          <a href="/" class="nav-link">Home</a>
-          <a href="pricing.html" class="nav-link active">Pricing</a>
-          <a href="about.html" class="nav-link">About</a>
-          <a href="contact.html" class="nav-link">Contact</a>
-        </div>
-
-        <!-- Auth Buttons -->
-        <div class="auth-buttons">
-          <a href="login.html" class="btn btn-ghost">Login</a>
-          <a href="login.html?mode=register" class="btn btn-hero">Sign Up Free</a>
-        </div>
-
-        <!-- Mobile Menu Toggle -->
-        <button class="mobile-menu-toggle" id="mobileMenuToggle">
-          <svg class="menu-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <line x1="3" y1="12" x2="21" y2="12"></line>
-            <line x1="3" y1="6" x2="21" y2="6"></line>
-            <line x1="3" y1="18" x2="21" y2="18"></line>
-          </svg>
-          <svg class="close-icon hidden" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
-          </svg>
-        </button>
-      </div>
-
-      <!-- Mobile Menu -->
-      <div class="mobile-menu hidden" id="mobileMenu">
-        <a href="/" class="mobile-nav-link">Home</a>
-        <a href="pricing.html" class="mobile-nav-link">Pricing</a>
-        <a href="about.html" class="mobile-nav-link">About</a>
-        <a href="contact.html" class="mobile-nav-link">Contact</a>
-        <div class="mobile-auth">
-          <a href="login.html" class="btn btn-outline full-width">Login</a>
-          <a href="login.html?mode=register" class="btn btn-hero full-width">Sign Up Free</a>
-        </div>
-      </div>
-    </nav>
-  </header>
+  <div id="shared-header"></div>
 
   <main>
     <!-- Page Hero -->
     <section class="page-hero">
       <div class="badge">
         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-        <span>Simple, Credible Pricing</span>
+        <span data-i18n="pricing.badge">Simple, Credible Pricing</span>
       </div>
-      <h1>Corporate Stock Ledger & <span class="text-gradient-gold">Certificate Management</span></h1>
-      <p>Compliance-grade equity governance priced for real companies. Legal defensibility, audit trails, and certificate lifecycle management.</p>
+      <h1><span data-i18n="pricing.title.part1">Corporate Stock Ledger &</span> <span class="text-gradient-gold" data-i18n="pricing.title.part2">Certificate Management</span></h1>
+      <p data-i18n="pricing.subtitle">Compliance-grade equity governance priced for real companies. Legal defensibility, audit trails, and certificate lifecycle management.</p>
     </section>
 
     <!-- Pricing Toggle -->
     <section class="pricing-section">
       <div class="container">
         <div class="pricing-toggle">
-          <span class="toggle-label active" data-period="monthly">Monthly</span>
+          <span class="toggle-label active" data-period="monthly" data-i18n="pricing.monthly">Monthly</span>
           <button class="toggle-switch" id="pricingToggle">
             <span class="toggle-slider"></span>
           </button>
-          <span class="toggle-label" data-period="annual">Annual <span class="save-badge">Save 20%</span></span>
+          <span class="toggle-label" data-period="annual"><span data-i18n="pricing.annual">Annual</span> <span class="save-badge" data-i18n="pricing.saveBadge">Save 20%</span></span>
         </div>
 
         <!-- Pricing Cards -->
@@ -87,8 +42,8 @@
           <!-- Starter Plan -->
           <div class="pricing-card">
             <div class="pricing-header">
-              <h3>Starter</h3>
-              <p>For early-stage startups with few shareholders</p>
+              <h3 data-i18n="plan.starter">Starter</h3>
+              <p data-i18n="plan.starter.desc">For early-stage startups with few shareholders</p>
             </div>
             <div class="pricing-price">
               <span class="price monthly">$19</span>
@@ -103,6 +58,10 @@
               <li>
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
                 Up to 10 Shareholders
+              </li>
+              <li>
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                <strong>1 User Seat</strong>
               </li>
               <li>
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
@@ -125,15 +84,16 @@
                 Email Support
               </li>
             </ul>
+
             <button class="btn btn-outline btn-lg subscribe-btn" style="width:100%;" data-plan="starter" data-period="monthly">Subscribe — $19/mo</button>
           </div>
 
           <!-- Professional Plan (Featured) -->
           <div class="pricing-card featured">
-            <div class="featured-badge">Most Popular</div>
+            <div class="featured-badge" data-i18n="pricing.popular">Most Popular</div>
             <div class="pricing-header">
-              <h3>Professional</h3>
-              <p>For growing companies with compliance needs</p>
+              <h3 data-i18n="plan.professional">Professional</h3>
+              <p data-i18n="plan.professional.desc">For growing companies with compliance needs</p>
             </div>
             <div class="pricing-price">
               <span class="price monthly">$59</span>
@@ -144,6 +104,10 @@
               <li>
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
                 Everything in Starter +
+              </li>
+              <li>
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                <strong>Up to 5 User Seats</strong> (+$7/extra seat)
               </li>
               <li>
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
@@ -174,14 +138,15 @@
                 Multi-Class Shares & Export Reports
               </li>
             </ul>
+
             <button class="btn btn-hero btn-lg subscribe-btn" style="width:100%;" data-plan="professional" data-period="monthly">Subscribe — $59/mo</button>
           </div>
 
           <!-- Corporate Plan -->
           <div class="pricing-card">
             <div class="pricing-header">
-              <h3>Corporate</h3>
-              <p>For law firms, holding companies & venture studios</p>
+              <h3 data-i18n="plan.corporate">Corporate</h3>
+              <p data-i18n="plan.corporate.desc">For law firms, holding companies & venture studios</p>
             </div>
             <div class="pricing-price">
               <span class="price monthly">$249</span>
@@ -192,6 +157,10 @@
               <li>
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
                 Everything in Professional +
+              </li>
+              <li>
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                <strong>Up to 25 User Seats</strong> (+$5/extra seat)
               </li>
               <li>
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
@@ -222,18 +191,19 @@
                 API Access & Priority Support
               </li>
             </ul>
+
             <button class="btn btn-outline btn-lg subscribe-btn" style="width:100%;" data-plan="corporate" data-period="monthly">Subscribe — $249/mo</button>
           </div>
         </div>
 
         <!-- Add-Ons Section -->
         <div class="comparison-section" style="margin-top: 4rem;">
-          <h2>Optional <span class="text-gradient-gold">Add-Ons</span></h2>
+          <h2><span data-i18n="addons.title.part1">Optional</span> <span class="text-gradient-gold" data-i18n="addons.title.part2">Add-Ons</span></h2>
           <div class="pricing-grid" style="max-width: 900px;">
             <div class="pricing-card" style="padding: 1.5rem;">
               <div class="pricing-header" style="margin-bottom: 0.75rem;">
-                <h3 style="font-size: 1.125rem;">Certificate Archive Storage</h3>
-                <p>Secure cloud storage for all generated PDFs</p>
+                <h3 style="font-size: 1.125rem;" data-i18n="addon.archiveStorage">Certificate Archive Storage</h3>
+                <p data-i18n="addon.archiveStorageDesc">Secure cloud storage for all generated PDFs</p>
               </div>
               <div class="pricing-price" style="margin-bottom: 1rem; padding-bottom: 0; border-bottom: none;">
                 <span class="price" style="font-size: 2rem;">$5</span>
@@ -242,8 +212,8 @@
             </div>
             <div class="pricing-card" style="padding: 1.5rem;">
               <div class="pricing-header" style="margin-bottom: 0.75rem;">
-                <h3 style="font-size: 1.125rem;">Legal Document Pack</h3>
-                <p>Affidavits, Transfer Agreements, Board Consents & more</p>
+                <h3 style="font-size: 1.125rem;" data-i18n="addon.legalDocPack">Legal Document Pack</h3>
+                <p data-i18n="addon.legalDocPackDesc">Affidavits, Transfer Agreements, Board Consents & more</p>
               </div>
               <div class="pricing-price" style="margin-bottom: 1rem; padding-bottom: 0; border-bottom: none;">
                 <span class="price" style="font-size: 2rem;">$10</span>
@@ -252,8 +222,8 @@
             </div>
             <div class="pricing-card" style="padding: 1.5rem;">
               <div class="pricing-header" style="margin-bottom: 0.75rem;">
-                <h3 style="font-size: 1.125rem;">API Access</h3>
-                <p>Integrate with accounting, investor portals & legal systems</p>
+                <h3 style="font-size: 1.125rem;" data-i18n="addon.apiAccess">API Access</h3>
+                <p data-i18n="addon.apiAccessDesc">Integrate with accounting, investor portals & legal systems</p>
               </div>
               <div class="pricing-price" style="margin-bottom: 1rem; padding-bottom: 0; border-bottom: none;">
                 <span class="price" style="font-size: 2rem;">$29</span>
@@ -265,16 +235,16 @@
 
         <!-- Feature Comparison -->
         <div class="comparison-section">
-          <h2>Compare <span class="text-gradient-gold">All Features</span></h2>
+          <h2><span data-i18n="compare.title.part1">Compare</span> <span class="text-gradient-gold" data-i18n="compare.title.part2">All Features</span></h2>
           
           <div class="comparison-table-wrapper">
             <table class="comparison-table">
               <thead>
                 <tr>
-                  <th>Feature</th>
-                  <th>Starter</th>
-                  <th>Professional</th>
-                  <th>Corporate</th>
+                  <th data-i18n="compare.feature">Feature</th>
+                  <th data-i18n="plan.starter">Starter</th>
+                  <th data-i18n="plan.professional">Professional</th>
+                  <th data-i18n="plan.corporate">Corporate</th>
                 </tr>
               </thead>
               <tbody>
@@ -284,11 +254,17 @@
                   <td>1</td>
                   <td>Unlimited</td>
                 </tr>
-                <tr>
+                <tr>	
                   <td>Shareholders</td>
                   <td>Up to 10</td>
                   <td>Up to 100</td>
                   <td>Unlimited</td>
+                </tr>
+                <tr>
+                  <td><strong>User Seats</strong></td>
+                  <td>1</td>
+                  <td>5 (+$7/extra)</td>
+                  <td>25 (+$5/extra)</td>
                 </tr>
                 <tr>
                   <td>Shareholder Ledger</td>
@@ -369,32 +345,32 @@
 
         <!-- FAQ -->
         <div class="faq-section">
-          <h2>Frequently Asked <span class="text-gradient-gold">Questions</span></h2>
+          <h2><span data-i18n="faq.title.part1">Frequently Asked</span> <span class="text-gradient-gold" data-i18n="faq.title.part2">Questions</span></h2>
           
           <div class="faq-grid">
             <div class="faq-item">
-              <h4>What is an entity?</h4>
-              <p>An entity is a single company or legal body whose stock ledger you manage. Starter and Professional plans include 1 entity. Corporate supports unlimited entities with separate ledgers, registries, and permissions.</p>
+              <h4 data-i18n="faq.q1">What is an entity?</h4>
+              <p data-i18n="faq.a1">An entity is a single company or legal body whose stock ledger you manage. Starter and Professional plans include 1 entity. Corporate supports unlimited entities with separate ledgers, registries, and permissions.</p>
             </div>
             <div class="faq-item">
-              <h4>Can I upgrade later?</h4>
-              <p>Yes, you can upgrade your plan at any time. Changes take effect immediately, and we'll prorate your billing accordingly.</p>
+              <h4 data-i18n="faq.q2">Can I upgrade later?</h4>
+              <p data-i18n="faq.a2">Yes, you can upgrade your plan at any time. Changes take effect immediately, and we'll prorate your billing accordingly.</p>
             </div>
             <div class="faq-item">
-              <h4>How is this different from a cap table tool?</h4>
-              <p>Aegis Ledger is a compliance-grade stock ledger with legal certificate management — not just a spreadsheet. Every certificate is a legal instrument with audit trails, holding period tracking, and proper cancellation/reissuance workflows.</p>
+              <h4 data-i18n="faq.q3">How is this different from a cap table tool?</h4>
+              <p data-i18n="faq.a3">Aegis Ledger is a compliance-grade stock ledger with legal certificate management — not just a spreadsheet. Every certificate is a legal instrument with audit trails, holding period tracking, and proper cancellation/reissuance workflows.</p>
             </div>
             <div class="faq-item">
-              <h4>What does certificate lifecycle management include?</h4>
-              <p>Full lifecycle coverage: issuance, numbering, transfers with cancellation/reissuance, lost certificate replacement, affidavit generation, and complete audit history for every certificate ever issued.</p>
+              <h4 data-i18n="faq.q4">What does certificate lifecycle management include?</h4>
+              <p data-i18n="faq.a4">Full lifecycle coverage: issuance, numbering, transfers with cancellation/reissuance, lost certificate replacement, affidavit generation, and complete audit history for every certificate ever issued.</p>
             </div>
             <div class="faq-item">
-              <h4>Do you offer annual billing?</h4>
-              <p>Yes! Annual billing saves you 20%. Toggle the pricing switch above to see annual rates.</p>
+              <h4 data-i18n="faq.q5">Do you offer annual billing?</h4>
+              <p data-i18n="faq.a5">Yes! Annual billing saves you 20%. Toggle the pricing switch above to see annual rates.</p>
             </div>
             <div class="faq-item">
-              <h4>Is there a free trial?</h4>
-              <p>Yes! All plans come with a 14-day free trial. No credit card required to start.</p>
+              <h4 data-i18n="faq.q6">Is there a free trial?</h4>
+              <p data-i18n="faq.a6">Yes! All plans come with a 14-day free trial. No credit card required to start.</p>
             </div>
           </div>
         </div>
@@ -402,104 +378,11 @@
     </section>
   </main>
 
-  <!-- Footer -->
-  <footer id="contact" class="footer">
-    <div class="footer-container">
-      <!-- Top Row -->
-      <div class="footer-top">
-        <div class="footer-brand">
-          <div class="footer-logo">
-            <img src="/assets/brand/logo.svg" alt="AegisIQ" class="w-11 h-11 rounded" />
-          </div>
-          <div>
-            <span class="footer-brand-name">Aegis<span class="text-gradient-gold">IQ</span></span>
-            <p class="footer-tagline">Secure Your Equity Future with AegisIQ – Compliance Meets Innovation</p>
-          </div>
-        </div>
-
-        <div class="newsletter">
-          <p class="newsletter-title">Stay Updated</p>
-          <p class="newsletter-desc">Subscribe for insights on cap tables and private market trends</p>
-          <form class="newsletter-form" id="newsletterForm">
-            <input type="email" placeholder="Enter your email" class="newsletter-input" id="newsletterEmail" />
-            <button type="submit" class="btn btn-hero">Subscribe</button>
-          </form>
-        </div>
-      </div>
-
-      <!-- Links Grid -->
-      <div class="footer-links">
-        <div class="footer-column">
-          <h4>Company</h4>
-          <ul>
-            <li><a href="about.html">About</a></li>
-            <li><a href="#">Careers</a></li>
-            <li><a href="#">Privacy Policy</a></li>
-          </ul>
-        </div>
-
-        <div class="footer-column">
-          <h4>Product</h4>
-          <ul>
-            <li><a href="/#features">Features</a></li>
-            <li><a href="pricing.html">Pricing</a></li>
-            <li><a href="#">Documentation</a></li>
-          </ul>
-        </div>
-
-        <div class="footer-column">
-          <h4>Support</h4>
-          <ul>
-            <li><a href="contact.html">Contact Us</a></li>
-            <li><a href="#">FAQ</a></li>
-            <li><a href="#">Help Center</a></li>
-          </ul>
-        </div>
-
-        <div class="footer-column">
-          <h4>Connect</h4>
-          <div class="social-links">
-            <a href="#" class="social-link">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"></path>
-                <rect x="2" y="9" width="4" height="12"></rect>
-                <circle cx="4" cy="4" r="2"></circle>
-              </svg>
-            </a>
-            <a href="#" class="social-link">
-              <svg width="24" height="24" viewBox="0 0 1200 1227" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
-                <path d="M714.163 519.284L1160.89 0H1055.03L667.137 450.887L357.328 0H0L468.492 681.821L0 1226.37H105.866L515.491 750.218L842.672 1226.37H1200L714.137 519.284H714.163ZM569.165 687.828L521.697 619.934L144.011 79.6944H306.615L611.412 515.685L658.88 583.579L1055.08 1150.3H892.476L569.165 687.854V687.828Z"/>
-              </svg>
-            </a>
-            <a href="mailto:support@aegisiqstockledger.com" class="social-link">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
-                <polyline points="22,6 12,13 2,6"></polyline>
-              </svg>
-            </a>
-          </div>
-          <p class="social-note">Follow us for equity management tips</p>
-        </div>
-      </div>
-
-      <!-- Bottom Row -->
-      <div class="footer-bottom">
-        <div class="footer-legal">
-          <span>© 2026 AegisIQ. All rights reserved.</span>
-          <span class="separator">|</span>
-          <a href="#">Terms of Service</a>
-          <span class="separator">|</span>
-          <a href="mailto:sales@aegisiqstockledger.com">sales@aegisiqstockledger.com</a>
-        </div>
-      </div>
-    </div>
-  </footer>
- 
-  <button class="back-to-top" id="backToTop">
-    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>
-  </button>
+  <div id="shared-footer"></div>
+  <div id="shared-back-to-top"></div>
 
   <script src="/assets/js/shared.js"></script>
+  <script src="/assets/js/i18n.js"></script>
   <script src="/assets/js/pricing.js"></script>
 </body>
 </html>

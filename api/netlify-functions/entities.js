@@ -139,7 +139,7 @@ async function handleListEntities(event, params) {
     let q = `
       SELECT id, name, legal_name, tax_id, is_active,
              address, city, state, country, zip_code,
-             phone, email, created_at, updated_at
+             phone, email, default_language, created_at, updated_at
       FROM entities
       WHERE 1=1
     `;
@@ -189,7 +189,7 @@ async function handleGetEntity(event, params) {
       `
       SELECT id, name, legal_name, tax_id, is_active,
              address, city, state, country, zip_code,
-             phone, email, created_at, updated_at
+             phone, email, default_language, created_at, updated_at
       FROM entities
       WHERE id = $1
       `,
@@ -213,8 +213,8 @@ async function handleUpdateEntity(event) {
   if (auth.statusCode) return auth;
   const { user, headers } = auth;
 
-  if (!requireRole(['SUPER_ADMIN'])(user)) {
-    return json(403, { success:false, error:'Forbidden: Only SUPER_ADMIN can update entities' }, headers);
+  if (!requireRole(['SUPER_ADMIN', 'ENTITY_ADMIN'])(user)) {
+    return json(403, { success:false, error:'Forbidden: Only admins can update entities' }, headers);
   }
 
   const body = parseBody(event);
@@ -223,7 +223,7 @@ async function handleUpdateEntity(event) {
   if (!entityId) return json(400, { success:false, error:'Entity ID is required' }, headers);
 
   const allowedFields = new Set([
-    'name','legal_name','tax_id','address','city','state','country','zip_code','phone','email','is_active'
+    'name','legal_name','tax_id','address','city','state','country','zip_code','phone','email','is_active','default_language'
   ]);
 
   const keys = Object.keys(updates).filter(k => allowedFields.has(k));

@@ -16,59 +16,14 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  
   <link rel="stylesheet" href="/assets/css/shared.css">
   <link rel="stylesheet" href="/assets/css/style.css">
   
 </head>
 <body>
   <!-- Header -->
-  <header class="header">
-    <nav class="nav-container">
-      <div class="nav-content">
-        <img src="/assets/brand/logo.svg" alt="AegisIQ Stock Ledger" class="logo-img" />
-        
-        <!-- Desktop Navigation -->
-        <div class="nav-links">
-          <a href="/" class="nav-link">Home</a>
-          <a href="pricing.html" class="nav-link">Pricing</a>
-          <a href="about.html" class="nav-link">About</a>
-          <a href="contact.html" class="nav-link">Contact</a>
-        </div>
-
-        <!-- Auth Buttons -->
-        <div class="auth-buttons">
-          <a href="login.html" class="btn btn-ghost">Login</a>
-		  <a href="login.html?mode=register" class="btn btn-hero">Sign Up Free</a>
-        </div>
-
-        <!-- Mobile Menu Toggle -->
-        <button class="mobile-menu-toggle" id="mobileMenuToggle">
-          <svg class="menu-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <line x1="3" y1="12" x2="21" y2="12"></line>
-            <line x1="3" y1="6" x2="21" y2="6"></line>
-            <line x1="3" y1="18" x2="21" y2="18"></line>
-          </svg>
-          <svg class="close-icon hidden" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
-          </svg>
-        </button>
-      </div>
-
-      <!-- Mobile Menu -->
-      <div class="mobile-menu hidden" id="mobileMenu">
-        <a href="/" class="mobile-nav-link">Home</a>
-        <a href="pricing.html" class="mobile-nav-link">Pricing</a>
-        <a href="about.html" class="mobile-nav-link">About</a>
-        <a href="contact.html" class="mobile-nav-link">Contact</a>
-        <div class="mobile-auth">
-		  <a href="login.html" class="btn btn-outline full-width">Login</a>
-		  <a href="login.html?mode=register" class="btn btn-hero full-width">Sign Up Free</a>
-        </div>
-      </div>
-    </nav>
-  </header>
+  <div id="shared-header"></div>
 
   <main>
     <!-- Hero Section -->
@@ -87,14 +42,14 @@
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="badge-icon">
                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
               </svg>
-              <span>Enterprise-Grade Security</span>
+              <span data-i18n="hero.badge">Enterprise-Grade Security</span>
             </div>
 
             <h1>
-              Institutional-Grade <span class="text-gradient-gold">Stock Ledger</span> Management
+              <span data-i18n="hero.title.part1">Institutional-Grade</span> <span class="text-gradient-gold" data-i18n="hero.title.part2">Stock Ledger</span> <span data-i18n="hero.title.part3">Management</span>
             </h1>
 
-            <p class="hero-description">
+            <p class="hero-description" data-i18n="hero.subtitle">
               AegisIQ provides a secure, auditable, and entity-scoped stock ledger
               for private companies, funds, and complex capital structures.
             </p>
@@ -117,7 +72,7 @@
                     <polyline points="20 6 9 17 4 12"></polyline>
                   </svg>
                 </div>
-                <span>Multi-Entity Support</span>
+                <span data-i18n="hero.highlight1">Multi-Entity Support</span>
               </div>
               <div class="highlight-item">
                 <div class="highlight-check">
@@ -125,7 +80,7 @@
                     <polyline points="20 6 9 17 4 12"></polyline>
                   </svg>
                 </div>
-                <span>Common, Preferred & Warrants</span>
+                <span data-i18n="hero.highlight2">Common, Preferred & Warrants</span>
               </div>
               <div class="highlight-item">
                 <div class="highlight-check">
@@ -133,7 +88,7 @@
                     <polyline points="20 6 9 17 4 12"></polyline>
                   </svg>
                 </div>
-                <span>Full Audit Trail</span>
+                <span data-i18n="hero.highlight3">Full Audit Trail</span>
               </div>
               <div class="highlight-item">
                 <div class="highlight-check">
@@ -141,7 +96,7 @@
                     <polyline points="20 6 9 17 4 12"></polyline>
                   </svg>
                 </div>
-                <span>Role-Based Access</span>
+                <span data-i18n="hero.highlight4">Role-Based Access</span>
               </div>
             </div>
           </div>
@@ -303,8 +258,8 @@
       <div class="features-accent"></div>
       <div class="section-container">
         <div class="section-header">
-          <h2>Everything You Need to <span class="text-gradient-gold">Manage Equity</span></h2>
-          <p>A comprehensive platform designed for the complexities of private markets, built with compliance, transparency, and scalability at its core.</p>
+          <h2><span data-i18n="features.sectionTitle.part1">Everything You Need to</span> <span class="text-gradient-gold" data-i18n="features.sectionTitle.part2">Manage Equity</span></h2>
+          <p data-i18n="features.sectionSubtitle">A comprehensive platform designed for the complexities of private markets, built with compliance, transparency, and scalability at its core.</p>
         </div>
 
         <div class="features-grid">
@@ -316,8 +271,8 @@
                 <path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"></path>
               </svg>
             </div>
-            <h3>Multi-Entity Support</h3>
-            <p>Manage cap tables across multiple entities, funds, and subsidiaries from a single unified platform.</p>
+            <h3 data-i18n="features.multiEntity.title">Multi-Entity Support</h3>
+            <p data-i18n="features.multiEntity.desc">Manage cap tables across multiple entities, funds, and subsidiaries from a single unified platform.</p>
           </div>
 
           <div class="feature-card">
@@ -328,8 +283,8 @@
                 <line x1="6" y1="20" x2="6" y2="16"></line>
               </svg>
             </div>
-            <h3>Series-Level Tracking</h3>
-            <p>Track Common, Preferred, Warrants, and Options with detailed series and class-level granularity.</p>
+            <h3 data-i18n="features.seriesTracking.title">Series-Level Tracking</h3>
+            <p data-i18n="features.seriesTracking.desc">Track Common, Preferred, Warrants, and Options with detailed series and class-level granularity.</p>
           </div>
 
           <div class="feature-card">
@@ -338,8 +293,8 @@
                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
               </svg>
             </div>
-            <h3>Enterprise Security</h3>
-            <p>256-bit encryption, SOC 2 compliance, and role-based access control protect your sensitive data.</p>
+            <h3 data-i18n="features.security.title">Enterprise Security</h3>
+            <p data-i18n="features.security.desc">256-bit encryption, SOC 2 compliance, and role-based access control protect your sensitive data.</p>
           </div>
 
           <div class="feature-card">
@@ -351,8 +306,8 @@
                 <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
               </svg>
             </div>
-            <h3>Transaction Management</h3>
-            <p>Handle issuances, transfers, conversions, and cancellations with complete transaction histories.</p>
+            <h3 data-i18n="features.transactions.title">Transaction Management</h3>
+            <p data-i18n="features.transactions.desc">Handle issuances, transfers, conversions, and cancellations with complete transaction histories.</p>
           </div>
 
           <div class="feature-card">
@@ -362,8 +317,8 @@
                 <polyline points="12 6 12 12 16 14"></polyline>
               </svg>
             </div>
-            <h3>Full Audit Trail</h3>
-            <p>Every action is logged with timestamps, user attribution, and immutable records for compliance.</p>
+            <h3 data-i18n="features.auditTrail.title">Full Audit Trail</h3>
+            <p data-i18n="features.auditTrail.desc">Every action is logged with timestamps, user attribution, and immutable records for compliance.</p>
           </div>
 
           <div class="feature-card">
@@ -375,8 +330,8 @@
                 <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
               </svg>
             </div>
-            <h3>Role-Based Access</h3>
-            <p>Granular permissions ensure stakeholders see only what they need—from founders to investors.</p>
+            <h3 data-i18n="features.roleAccess.title">Role-Based Access</h3>
+            <p data-i18n="features.roleAccess.desc">Granular permissions ensure stakeholders see only what they need—from founders to investors.</p>
           </div>
 
           <div class="feature-card">
@@ -389,8 +344,8 @@
                 <polyline points="10 9 9 9 8 9"></polyline>
               </svg>
             </div>
-            <h3>Automated Reports</h3>
-            <p>Generate 409A valuations, waterfall analyses, and investor reports with one click.</p>
+            <h3 data-i18n="features.reports.title">Automated Reports</h3>
+            <p data-i18n="features.reports.desc">Generate 409A valuations, waterfall analyses, and investor reports with one click.</p>
           </div>
 
           <div class="feature-card">
@@ -401,8 +356,8 @@
                 <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
               </svg>
             </div>
-            <h3>Real-Time Sync</h3>
-            <p>Changes propagate instantly across all stakeholders with automatic notifications.</p>
+            <h3 data-i18n="features.realtime.title">Real-Time Sync</h3>
+            <p data-i18n="features.realtime.desc">Changes propagate instantly across all stakeholders with automatic notifications.</p>
           </div>
 
           <div class="feature-card">
@@ -412,8 +367,8 @@
                 <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
               </svg>
             </div>
-            <h3>Compliance Ready</h3>
-            <p>Built-in compliance checks ensure your cap table meets regulatory requirements.</p>
+            <h3 data-i18n="features.compliance.title">Compliance Ready</h3>
+            <p data-i18n="features.compliance.desc">Built-in compliance checks ensure your cap table meets regulatory requirements.</p>
           </div>
         </div>
       </div>
@@ -426,18 +381,18 @@
         <div class="about-grid">
           <div class="about-content">
             <div class="about-badge">
-              <span>About AegisIQ</span>
+              <span data-i18n="about.badge">About AegisIQ</span>
             </div>
 
-            <h2>Built for Modern <span class="text-gradient-gold">Private Markets</span></h2>
+            <h2><span data-i18n="about.title.part1">Built for Modern</span> <span class="text-gradient-gold" data-i18n="about.title.part2">Private Markets</span></h2>
 
-            <p class="about-lead">
+            <p class="about-lead" data-i18n="about.lead">
               AegisIQ Stock Ledger is designed for the complexities of modern private markets. 
               Built with compliance, transparency, and scalability in mind, it enables companies 
               and administrators to manage equity with confidence.
             </p>
 
-            <p class="about-text">
+            <p class="about-text" data-i18n="about.text">
               Whether you're a startup managing your first cap table or an enterprise fund 
               with hundreds of portfolio companies, AegisIQ scales with your needs while 
               maintaining the security and auditability required in today's regulatory environment.
@@ -446,15 +401,15 @@
             <div class="compliance-badges">
               <div class="compliance-badge">
                 <div class="compliance-dot"></div>
-                SOC 2 Type II Certified
+                <span data-i18n="about.soc2">SOC 2 Type II Certified</span>
               </div>
               <div class="compliance-badge">
                 <div class="compliance-dot"></div>
-                GDPR Compliant
+                <span data-i18n="about.gdpr">GDPR Compliant</span>
               </div>
               <div class="compliance-badge">
                 <div class="compliance-dot"></div>
-                Bank-Level Encryption
+                <span data-i18n="about.encryption">Bank-Level Encryption</span>
               </div>
             </div>
           </div>
@@ -469,7 +424,7 @@
                 </svg>
               </div>
               <p class="stat-value text-gradient-gold">100+</p>
-              <p class="stat-label">Entities Managed</p>
+              <p class="stat-label" data-i18n="about.stat.entities">Entities Managed</p>
             </div>
 
             <div class="stat-card">
@@ -480,7 +435,7 @@
                 </svg>
               </div>
               <p class="stat-value text-gradient-gold">$2B+</p>
-              <p class="stat-label">Assets Tracked</p>
+              <p class="stat-label" data-i18n="about.stat.assets">Assets Tracked</p>
             </div>
 
             <div class="stat-card">
@@ -493,7 +448,7 @@
                 </svg>
               </div>
               <p class="stat-value text-gradient-gold">10K+</p>
-              <p class="stat-label">Stakeholders</p>
+              <p class="stat-label" data-i18n="about.stat.stakeholders">Stakeholders</p>
             </div>
 
             <div class="stat-card">
@@ -503,7 +458,7 @@
                 </svg>
               </div>
               <p class="stat-value text-gradient-gold">99.9%</p>
-              <p class="stat-label">Uptime SLA</p>
+              <p class="stat-label" data-i18n="about.stat.uptime">Uptime SLA</p>
             </div>
           </div>
         </div>
@@ -520,11 +475,11 @@
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
           </svg>
         </div>
-        <h2>Ready to Secure Your <span class="text-gradient-gold">Equity Future?</span></h2>
-        <p>Join hundreds of companies that trust AegisIQ to manage their cap tables with confidence. Get started today.</p>
+        <h2><span data-i18n="cta.title.part1">Ready to Secure Your</span> <span class="text-gradient-gold" data-i18n="cta.title.part2">Equity Future?</span></h2>
+        <p data-i18n="cta.subtitle">Join hundreds of companies that trust AegisIQ to manage their cap tables with confidence. Get started today.</p>
         <div class="cta-buttons">
-		  <a href="login.html?mode=register" class="btn btn-hero btn-xl">Sign-up for free!</a>
-          <button class="btn btn-hero-outline btn-xl" id="scheduleDemoBtn">Schedule Demo</button>
+		  <a href="login.html?mode=register" class="btn btn-hero btn-xl" data-i18n="cta.signup">Sign-up for free!</a>
+          <button class="btn btn-hero-outline btn-xl" id="scheduleDemoBtn" data-i18n="cta.scheduleDemo">Schedule Demo</button>
         </div>
       </div>
     </section>
@@ -583,104 +538,11 @@
     </div>
   </div>
 
-  <!-- Footer -->
-  <footer id="contact" class="footer">
-    <div class="footer-container">
-      <!-- Top Row -->
-      <div class="footer-top">
-        <div class="footer-brand">
-          <div class="footer-logo">
-            <img src="/assets/brand/logo.svg" alt="AegisIQ" className="w-11 h-11 rounded" />
-          </div>
-          <div>
-            <span class="footer-brand-name">Aegis<span class="text-gradient-gold">IQ</span></span>
-            <p class="footer-tagline">Secure Your Equity Future with AegisIQ – Compliance Meets Innovation</p>
-          </div>
-        </div>
-
-        <div class="newsletter">
-          <p class="newsletter-title">Stay Updated</p>
-          <p class="newsletter-desc">Subscribe for insights on cap tables and private market trends</p>
-          <form class="newsletter-form" id="newsletterForm">
-            <input type="email" placeholder="Enter your email" class="newsletter-input" id="newsletterEmail" />
-            <button type="submit" class="btn btn-hero">Subscribe</button>
-          </form>
-        </div>
-      </div>
-
-      <!-- Links Grid -->
-      <div class="footer-links">
-        <div class="footer-column">
-          <h4>Company</h4>
-          <ul>
-            <li><a href="#about">About</a></li>
-            <li><a href="#">Careers</a></li>
-            <li><a href="#">Privacy Policy</a></li>
-          </ul>
-        </div>
-
-        <div class="footer-column">
-          <h4>Product</h4>
-          <ul>
-            <li><a href="#features">Features</a></li>
-            <li><a href="#pricing">Pricing</a></li>
-            <li><a href="#">Documentation</a></li>
-          </ul>
-        </div>
-
-        <div class="footer-column">
-          <h4>Support</h4>
-          <ul>
-            <li><a href="#contact">Contact Us</a></li>
-            <li><a href="#">FAQ</a></li>
-            <li><a href="#">Help Center</a></li>
-          </ul>
-        </div>
-
-        <div class="footer-column">
-          <h4>Connect</h4>
-          <div class="social-links">
-            <a href="#" class="social-link">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"></path>
-                <rect x="2" y="9" width="4" height="12"></rect>
-                <circle cx="4" cy="4" r="2"></circle>
-              </svg>
-            </a>
-            <a href="#" class="social-link">
-              <svg className="w-5 h-5 text-muted-foreground group-hover:text-primary transition-colors" width="24" height="24" viewBox="0 0 1200 1227" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
-				        <path d="M714.163 519.284L1160.89 0H1055.03L667.137 450.887L357.328 0H0L468.492 681.821L0 1226.37H105.866L515.491 750.218L842.672 1226.37H1200L714.137 519.284H714.163ZM569.165 687.828L521.697 619.934L144.011 79.6944H306.615L611.412 515.685L658.88 583.579L1055.08 1150.3H892.476L569.165 687.854V687.828Z"/>
-              </svg>
-            </a>
-            <a href="mailto:support@aegisiqstockledger.com" class="social-link">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
-                <polyline points="22,6 12,13 2,6"></polyline>
-              </svg>
-            </a>
-          </div>
-          <p class="social-note">Follow us for equity management tips</p>
-        </div>
-      </div>
-
-      <!-- Bottom Row -->
-      <div class="footer-bottom">
-        <div class="footer-legal">
-          <span>© 2026 AegisIQ. All rights reserved.</span>
-          <span class="separator">|</span>
-          <a href="#">Terms of Service</a>
-          <span class="separator">|</span>
-          <a href="mailto:sales@aegisiqstockledger.com">sales@aegisiqstockledger.com</a>
-        </div>
-      </div>
-    </div>
-  </footer>
-  
-  <button class="back-to-top" id="backToTop">
-	<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>
-  </button>
+  <div id="shared-footer"></div>
+  <div id="shared-back-to-top"></div>
 
   <script src="/assets/js/shared.js"></script>
+  <script src="/assets/js/i18n.js"></script>
   <script src="/assets/js/script.js"></script>
 </body>
 </html>

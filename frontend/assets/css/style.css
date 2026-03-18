@@ -379,7 +379,7 @@ button {
   width: 800px;
   height: 800px;
   object-fit: contain;
-  opacity: 0.08;
+  opacity: 0.5;
 }
 
 .hero-shield-overlay {

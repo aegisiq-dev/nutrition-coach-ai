@@ -7,14 +7,14 @@
   <meta name="description" content="Sign in to your AegisIQ Stock Ledger account to manage your cap table and equity.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  
   <link rel="stylesheet" href="/assets/css/shared.css">
   <link rel="stylesheet" href="/assets/css/login.css">
 </head>
 <body>
-    <!-- Auth Buttons -->
-    <div class="auth-buttons">
-		<a href="index.html" class="btn btn-hero-outline btn-xl">← Back to Home</a>
+    <!-- Auth Buttons + Language -->
+    <div class="nav-right-group login-top-bar">
+		<a href="index.html" class="btn btn-hero-outline btn-xl" data-i18n="login.backHome">← Back to Home</a>
 	</div>
   <main>
     <section class="auth-section">
@@ -24,18 +24,18 @@
           <!-- Login Form -->
           <div id="loginForm" class="auth-form-wrapper">
             <div class="auth-header">
-              <h1>Welcome Back</h1>
-              <p>Sign in to access your stock ledger</p>
+              <h1 data-i18n="login.title">Welcome Back</h1>
+              <p data-i18n="login.subtitle">Sign in to access your stock ledger</p>
             </div>
 
             <form class="auth-form" id="loginFormElement">
               <div class="form-group">
-                <label class="form-label" for="loginEmail">Email Address</label>
+                <label class="form-label" for="loginEmail" data-i18n="login.email">Email Address</label>
                 <input type="email" id="loginEmail" class="form-input" placeholder="you@company.com" required>
               </div>
 
               <div class="form-group">
-                <label class="form-label" for="loginPassword">Password</label>
+                <label class="form-label" for="loginPassword" data-i18n="login.password">Password</label>
                 <div class="password-input-wrapper">
                   <input type="password" id="loginPassword" class="form-input" placeholder="Enter your password" required>
                   <button type="button" class="password-toggle" id="loginPasswordToggle">
@@ -49,15 +49,15 @@
                 <label class="checkbox-label">
                   <input type="checkbox" id="rememberMe">
                   <span class="checkmark"></span>
-                  Remember me
+                  <span data-i18n="login.remember">Remember me</span>
                 </label>
-                <a href="#" class="forgot-link" id="showForgotPassword">Forgot password?</a>
+                <a href="#" class="forgot-link" id="showForgotPassword" data-i18n="login.forgot">Forgot password?</a>
               </div>
 
               <div id="loginError" class="error-message" style="display:none;"></div>
 
               <button type="submit" class="btn btn-hero btn-lg btn-full" id="loginBtn">
-                <span class="btn-text">Sign In</span>
+                <span class="btn-text" data-i18n="login.signin">Sign In</span>
                 <span class="btn-loader" style="display:none;">
                   <svg class="spinner" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" fill="none" stroke-dasharray="31.4 31.4" stroke-linecap="round"/></svg>
                 </span>
@@ -65,25 +65,25 @@
             </form>
 
             <div class="auth-footer">
-              <p>Don't have an account? <a href="#" id="showRegister" class="auth-link">Sign up for free</a></p>
+              <p><span data-i18n="login.noAccount">Don't have an account?</span> <a href="#" id="showRegister" class="auth-link" data-i18n="login.register">Sign up for free</a></p>
             </div>
           </div>
 
           <!-- Register Form -->
           <div id="registerForm" class="auth-form-wrapper" style="display:none;">
             <div class="auth-header">
-              <h1>Create Account</h1>
-              <p>Get started with your free account</p>
+              <h1 data-i18n="register.title">Create Account</h1>
+              <p data-i18n="register.subtitle">Get started with your free account</p>
             </div>
 
             <form class="auth-form" id="registerFormElement">
               <div class="form-group">
-                <label class="form-label" for="registerName">Full Name</label>
+                <label class="form-label" for="registerName" data-i18n="register.fullName">Full Name</label>
                 <input type="text" id="registerName" class="form-input" placeholder="John Doe" required>
               </div>
 
               <div class="form-group">
-                <label class="form-label" for="registerEmail">Email Address</label>
+                <label class="form-label" for="registerEmail" data-i18n="register.email">Email Address</label>
                 <input type="email" id="registerEmail" class="form-input" placeholder="you@company.com" required>
               </div>
 
@@ -99,7 +99,7 @@
               <div id="registerSuccess" class="success-message" style="display:none;"></div>
 
               <button type="submit" class="btn btn-hero btn-lg btn-full" id="registerBtn">
-                <span class="btn-text">Sign Up</span>
+                <span class="btn-text" data-i18n="register.submit">Sign Up</span>
                 <span class="btn-loader" style="display:none;">
                   <svg class="spinner" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" fill="none" stroke-dasharray="31.4 31.4" stroke-linecap="round"/></svg>
                 </span>
@@ -107,20 +107,20 @@
             </form>
 
             <div class="auth-footer">
-              <p>Already have an account? <a href="#" id="showLogin" class="auth-link">Sign in</a></p>
+              <p><span data-i18n="register.hasAccount">Already have an account?</span> <a href="#" id="showLogin" class="auth-link" data-i18n="register.login">Sign in</a></p>
             </div>
           </div>
 
           <!-- Forgot Password Form -->
           <div id="forgotPasswordForm" class="auth-form-wrapper" style="display:none;">
             <div class="auth-header">
-              <h1>Forgot Password</h1>
-              <p>Enter your email to receive a new temporary password</p>
+              <h1 data-i18n="forgot.title">Forgot Password</h1>
+              <p data-i18n="forgot.subtitle">Enter your email to receive a new temporary password</p>
             </div>
 
             <form class="auth-form" id="forgotPasswordFormElement">
               <div class="form-group">
-                <label class="form-label" for="forgotEmail">Email Address</label>
+                <label class="form-label" for="forgotEmail" data-i18n="forgot.email">Email Address</label>
                 <input type="email" id="forgotEmail" class="form-input" placeholder="you@company.com" required>
               </div>
 
@@ -128,7 +128,7 @@
               <div id="forgotSuccess" class="success-message" style="display:none;"></div>
 
               <button type="submit" class="btn btn-hero btn-lg btn-full" id="forgotBtn">
-                <span class="btn-text">Send Temporary Password</span>
+                <span class="btn-text" data-i18n="forgot.submit">Send Temporary Password</span>
                 <span class="btn-loader" style="display:none;">
                   <svg class="spinner" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" fill="none" stroke-dasharray="31.4 31.4" stroke-linecap="round"/></svg>
                 </span>
@@ -136,46 +136,47 @@
             </form>
 
             <div class="auth-footer">
-              <p>Remember your password? <a href="#" id="showLoginFromForgot" class="auth-link">Sign in</a></p>
+              <p><span data-i18n="forgot.remember">Remember your password?</span> <a href="#" id="showLoginFromForgot" class="auth-link" data-i18n="forgot.signin">Sign in</a></p>
             </div>
           </div>
         </div>
 
         <!-- Features Sidebar -->
         <div class="auth-features">
-          <h3>Why Choose AegisIQ?</h3>
+          <h3 data-i18n="login.whyChoose">Why Choose AegisIQ?</h3>
           <ul class="feature-list">
             <li>
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-              <span>Real-time cap table management</span>
+              <span data-i18n="login.feature1">Real-time cap table management</span>
             </li>
             <li>
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-              <span>Bank-level encryption & security</span>
+              <span data-i18n="login.feature2">Bank-level encryption & security</span>
             </li>
             <li>
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-              <span>SOC 2 Type II compliant</span>
+              <span data-i18n="login.feature3">SOC 2 Type II compliant</span>
             </li>
             <li>
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-              <span>Automated compliance reporting</span>
+              <span data-i18n="login.feature4">Automated compliance reporting</span>
             </li>
             <li>
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-              <span>24/7 dedicated support</span>
+              <span data-i18n="login.feature5">24/7 dedicated support</span>
             </li>
           </ul>
           
           <div class="testimonial">
-            <blockquote>"AegisIQ transformed how we manage our equity. It's intuitive, secure, and our investors love the transparency."</blockquote>
-            <cite>— Sarah Chen, CFO at TechStart</cite>
+            <blockquote data-i18n="login.testimonial">"AegisIQ transformed how we manage our equity. It's intuitive, secure, and our investors love the transparency."</blockquote>
+            <cite data-i18n="login.testimonialAuthor">— Sarah Chen, CFO at TechStart</cite>
           </div>
         </div>
       </div>
     </section>
   </main>
 
+  <script src="/assets/js/i18n.js"></script>
   <script src="/assets/js/script.js"></script>
   <script src="/assets/js/login.js"></script>
 </body>

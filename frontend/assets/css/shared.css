@@ -227,6 +227,7 @@ button {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  position: relative;
 }
 
 .logo-img {
@@ -238,6 +239,9 @@ button {
   display: none;
   align-items: center;
   gap: 2rem;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
 }
 
 @media (min-width: 1024px) {
@@ -290,6 +294,26 @@ button {
   .auth-buttons {
     display: flex;
   }
+}
+
+/* Right group: auth buttons + language switcher */
+.nav-right-group {
+  display: none;
+  align-items: center;
+  gap: 0.75rem;
+  margin-left: auto;
+}
+
+@media (min-width: 1024px) {
+  .nav-right-group {
+    display: flex;
+  }
+}
+
+.login-top-bar {
+  display: flex;
+  margin: 1.25rem 1.25rem 0 auto;
+  width: fit-content;
 }
 
 .mobile-menu-toggle {
@@ -743,4 +767,110 @@ button {
   .form-row {
     grid-template-columns: 1fr;
   }
+}
+
+/* ===========================================
+   Language Switcher — Globe Dropdown
+   =========================================== */
+.language-switcher {
+  position: relative;
+  margin-left: 0.5rem;
+}
+
+.lang-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.65rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-family: inherit;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  background: transparent;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+
+.lang-toggle:hover {
+  color: var(--foreground);
+  border-color: var(--muted-foreground);
+}
+
+.lang-toggle.open {
+  color: var(--primary);
+  border-color: var(--primary);
+}
+
+.lang-chevron {
+  transition: transform 0.2s ease;
+}
+
+.lang-toggle.open .lang-chevron {
+  transform: rotate(180deg);
+}
+
+.lang-current {
+  letter-spacing: 0.04em;
+}
+
+.lang-dropdown {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  right: 0;
+  min-width: 140px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition: all 0.2s ease;
+  z-index: 100;
+  overflow: hidden;
+}
+
+.lang-dropdown.open {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+.lang-option {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.55rem 0.85rem;
+  font-size: 0.8rem;
+  font-family: inherit;
+  border: none;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-align: left;
+}
+
+.lang-option:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.lang-option.active {
+  color: var(--primary);
+  background: hsla(42, 65%, 58%, 0.08);
+}
+
+.lang-code {
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  min-width: 1.5rem;
+}
+
+.lang-name {
+  font-weight: 400;
 }

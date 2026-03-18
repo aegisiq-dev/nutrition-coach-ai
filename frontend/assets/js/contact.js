@@ -9,30 +9,20 @@ document.addEventListener('DOMContentLoaded', function() {
   if (contactForm) {
     contactForm.addEventListener('submit', function(e) {
       e.preventDefault();
-      
-      // Get form values
-      const firstName = document.getElementById('firstName').value;
-      const lastName = document.getElementById('lastName').value;
-      const email = document.getElementById('email').value;
-      const company = document.getElementById('company').value;
-      const inquiryType = document.getElementById('inquiryType').value;
-      const message = document.getElementById('message').value;
-      
-      // Here you would typically send the data to a server
-      console.log('Form submitted:', {
-        firstName,
-        lastName,
-        email,
-        company,
-        inquiryType,
-        message
+      const formData = new FormData(contactForm);
+
+      fetch('/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams(formData).toString()
+      })
+      .then(() => {
+        window.location.href = '/thank-you.html';
+      })
+      .catch(() => {
+        // Fallback: redirect anyway so the user sees the thank-you page
+        window.location.href = '/thank-you.html';
       });
-      
-      // Show success message
-      alert('Thank you for your message! We\'ll get back to you within 24 hours.');
-      
-      // Reset form
-      contactForm.reset();
     });
   }
 

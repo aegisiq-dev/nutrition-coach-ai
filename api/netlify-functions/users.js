@@ -6,6 +6,7 @@ const bcrypt = require('bcryptjs');
 const { query } = require('./utils/db');
 const { authMiddleware, requireRole, enforceEntityScope } = require('./middleware/auth');
 const { logAudit, getClientIp } = require('./utils/auditLog');
+const { checkSeatLimit } = require('./utils/subscription');
 
 function json(statusCode, body, extraHeaders = {}) {
   return {
@@ -140,6 +141,17 @@ async function handleCreateUser(event) {
   }
 
   try {
+    // Enforce seat limit
+    const seatCheck = await checkSeatLimit(targetEntityId);
+    if (!seatCheck.allowed) {
+      return json(403, {
+        success: false,
+        error: `Seat limit reached. Your ${seatCheck.plan || 'current'} plan allows ${seatCheck.seatLimit} users (${seatCheck.seatsUsed} used). Please upgrade to add more users.`,
+        error_code: 'ERR_SEAT_LIMIT',
+        seat_usage: seatCheck,
+      }, headers);
+    }
+
     const existing = await query('SELECT id FROM users WHERE email = $1', [email.toLowerCase()]);
     if (existing.rows.length) {
       return json(409, { success: false, error: 'User already exists' }, headers);

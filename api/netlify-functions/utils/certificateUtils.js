@@ -260,6 +260,7 @@ async function autoGenerateCertificate({
 
     // Use withTransaction for proper client-based transaction
     const cert = await withTransaction(async (client) => {
+   
       const certNumber = await generateCertificateNumber(client, entityId, entity.name, abbrevStockType(stockType.stock_type));
 
       // Determine dates: original_issue_date preserves lineage, transfer_date marks ownership change
@@ -313,6 +314,7 @@ async function autoGenerateCertificate({
     }
 
     return cert;
+  
   } catch (err) {
     console.error('Auto-cert error:', err.message);
     return null;

@@ -1834,3 +1834,119 @@ select {
     margin: 16px;
   }
 }
+
+/* ===========================================
+   Nav Right Group (User dropdown + Language switcher)
+   =========================================== */
+.nav-right-group {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+/* ===========================================
+   Language Switcher — Globe Dropdown
+   =========================================== */
+.language-switcher {
+  position: relative;
+  margin-left: 0;
+}
+
+.lang-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.65rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-family: inherit;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.5rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  background: transparent;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.lang-toggle:hover {
+  color: var(--text-primary);
+  border-color: var(--text-secondary);
+}
+
+.lang-toggle.open {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+
+.lang-chevron {
+  transition: transform 0.2s ease;
+}
+
+.lang-toggle.open .lang-chevron {
+  transform: rotate(180deg);
+}
+
+.lang-current {
+  letter-spacing: 0.04em;
+}
+
+.lang-dropdown {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  right: 0;
+  min-width: 140px;
+  background: var(--navy-800);
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.5rem;
+  box-shadow: 0 8px 40px -10px hsl(0 0% 0% / 0.5);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition: all 0.2s ease;
+  z-index: 100;
+  overflow: hidden;
+}
+
+.lang-dropdown.open {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+.lang-option {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.55rem 0.85rem;
+  font-size: 0.8rem;
+  font-family: inherit;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-align: left;
+}
+
+.lang-option:hover {
+  background: var(--navy-700);
+  color: var(--text-primary);
+}
+
+.lang-option.active {
+  color: var(--gold);
+  background: rgba(212, 175, 55, 0.08);
+}
+
+.lang-code {
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  min-width: 1.5rem;
+}
+
+.lang-name {
+  font-weight: 400;
+}

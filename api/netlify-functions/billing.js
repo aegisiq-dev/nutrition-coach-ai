@@ -1,30 +1,39 @@
 /**
- * Billing API – Netlify Function
- * Handles Stripe checkout, portal, subscription queries, and seat usage.
- * Uses env-based Stripe Price IDs (no on-the-fly price creation).
+ * Billing - Netlify Function
+ * Handles Stripe checkout sessions, billing portal, and subscription queries.
+ * Uses pre-created Stripe Price IDs from environment variables.
  */
 
 require('dotenv').config();
 const { query } = require('./utils/db');
+const { authMiddleware, requireRole } = require('./middleware/auth');
 
 const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY;
 const SITE_URL = process.env.SITE_URL || process.env.URL || 'https://aegisiqstockledger.com';
 
-// Plan metadata (for seat limits & labels only – prices live in Stripe)
-const PLANS = {
-  starter:      { name: 'Starter',      seats: 10,  entities: 1 },
-  professional: { name: 'Professional', seats: 100, entities: 1 },
-  corporate:    { name: 'Corporate',    seats: 9999, entities: 9999 }
-};
-
-// Map plan+period to env-var names for Stripe Price IDs
-const PRICE_ENV_MAP = {
-  starter_monthly:      'STRIPE_PRICE_STARTER_MONTHLY',
-  starter_annual:       'STRIPE_PRICE_STARTER_ANNUAL',
-  professional_monthly: 'STRIPE_PRICE_PRO_MONTHLY',
-  professional_annual:  'STRIPE_PRICE_PRO_ANNUAL',
-  corporate_monthly:    'STRIPE_PRICE_CORP_MONTHLY',
-  corporate_annual:     'STRIPE_PRICE_CORP_ANNUAL',
+// Plan → Price ID mapping from env vars
+const PRICE_MAP = {
+  starter: {
+    monthly: () => process.env.STRIPE_PRICE_STARTER_MONTHLY,
+    annual:  () => process.env.STRIPE_PRICE_STARTER_ANNUAL,
+    seats: 1,
+    extraSeatPrice: null,
+    label: 'Starter',
+  },
+  professional: {
+    monthly: () => process.env.STRIPE_PRICE_PRO_MONTHLY,
+    annual:  () => process.env.STRIPE_PRICE_PRO_ANNUAL,
+    seats: 5,
+    extraSeatPrice: 7,
+    label: 'Professional',
+  },
+  corporate: {
+    monthly: () => process.env.STRIPE_PRICE_CORP_MONTHLY,
+    annual:  () => process.env.STRIPE_PRICE_CORP_ANNUAL,
+    seats: 25,
+    extraSeatPrice: 5,
+    label: 'Corporate',
+  },
 };
 
 let stripe = null;
@@ -36,344 +45,369 @@ function getStripe() {
   return stripe;
 }
 
-// Inline auth
-const jwt = require('jsonwebtoken');
-function verifyToken(headers) {
-  const auth = headers.authorization || headers.Authorization;
-  if (!auth || !auth.startsWith('Bearer ')) return null;
-  try {
-    return jwt.verify(auth.split(' ')[1], process.env.JWT_SECRET);
-  } catch { return null; }
-}
-
 exports.handler = async (event) => {
-  const headers = {
-    'Content-Type': 'application/json',
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS'
-  };
+  // Preflight
+  if (event.httpMethod === 'OPTIONS') {
+    return { statusCode: 200, headers: corsHeaders(), body: '' };
+  }
 
-  if (event.httpMethod === 'OPTIONS') return { statusCode: 200, headers, body: '' };
-
-  const action = event.queryStringParameters?.action;
+  const action = (event.queryStringParameters || {}).action;
 
   try {
-    // Webhook doesn't need auth
-    if (action === 'webhook') return await handleWebhook(event, headers);
-
-    // All other actions need auth
-    const user = verifyToken(event.headers);
-    if (!user) return { statusCode: 401, headers, body: JSON.stringify({ success: false, error: 'Unauthorized' }) };
+    // All billing actions require auth
+    const auth = await authMiddleware(event);
+    if (auth.statusCode) return auth;
+    const { user, headers } = auth;
 
     switch (action) {
       case 'create-checkout': return await handleCreateCheckout(event, user, headers);
+      case 'upgrade-plan':    return await handleUpgradePlan(event, user, headers);
       case 'portal':          return await handlePortal(user, headers);
       case 'subscription':    return await handleGetSubscription(user, headers);
       case 'seat-usage':      return await handleSeatUsage(user, headers);
+      case 'buy-extra-seats': return await handleBuyExtraSeats(event, user, headers);
       default:
-        return { statusCode: 400, headers, body: JSON.stringify({ success: false, error: 'Invalid action' }) };
+        return resp(400, { success: false, error: 'Invalid action' }, headers);
     }
   } catch (error) {
-    console.error('Billing function error:', error);
-    return { statusCode: 500, headers, body: JSON.stringify({ success: false, error: error.message }) };
+    console.error('Billing error:', error);
+    return resp(500, { success: false, error: error.message }, corsHeaders());
   }
 };
 
-// ─── Checkout ────────────────────────────────────────────────────────────────
-
+/* ─── Create Checkout Session ─── */
 async function handleCreateCheckout(event, user, headers) {
+  // Only SUPER_ADMIN and ENTITY_ADMIN can subscribe
+  if (!['SUPER_ADMIN', 'ENTITY_ADMIN'].includes(user.role)) {
+    return resp(403, { success: false, error: 'Only admins can manage subscriptions.' }, headers);
+  }
   const s = getStripe();
   const body = JSON.parse(event.body || '{}');
-  const { plan, period } = body;
+  const { plan, period } = body; // plan: starter|professional|business|corporate, period: monthly|annual
 
-  const planConfig = PLANS[plan];
-  if (!planConfig) throw new Error('Invalid plan. Must be starter, professional, or corporate.');
+  const planConfig = PRICE_MAP[plan];
+  if (!planConfig) throw new Error('Invalid plan: ' + plan);
 
-  // Resolve Stripe Price ID from env vars
-  const envKey = PRICE_ENV_MAP[`${plan}_${period || 'monthly'}`];
-  const priceId = envKey ? process.env[envKey] : null;
-  if (!priceId) throw new Error(`Stripe price not configured for ${plan}/${period}. Set ${envKey} in environment.`);
+  const priceId = period === 'annual' ? planConfig.annual() : planConfig.monthly();
+  if (!priceId) throw new Error(`Stripe price ID not configured for ${plan}/${period}. Set the env var.`);
 
-  // Resolve entity_id from token
-  const entityId = user.entityId || user.entity_id;
-  const userId = user.userId || user.id;
-
-  // Find or create Stripe customer
-  let stripeCustomerId = null;
-  const userResult = await query('SELECT stripe_customer_id FROM users WHERE id = $1', [userId]);
-  if (userResult.rows.length > 0 && userResult.rows[0].stripe_customer_id) {
-    stripeCustomerId = userResult.rows[0].stripe_customer_id;
-  } else {
-    const customer = await s.customers.create({
-      email: user.email,
-      metadata: { user_id: String(userId), entity_id: String(entityId) }
-    });
-    stripeCustomerId = customer.id;
-    try {
-      await query('UPDATE users SET stripe_customer_id = $1 WHERE id = $2', [stripeCustomerId, userId]);
-    } catch (e) {
-      console.warn('Could not save stripe_customer_id:', e.message);
-    }
-  }
+  // Find or create Stripe customer tied to the entity
+  let stripeCustomerId = await getOrCreateCustomer(s, user);
 
   const session = await s.checkout.sessions.create({
     customer: stripeCustomerId,
     mode: 'subscription',
     payment_method_types: ['card'],
     line_items: [{ price: priceId, quantity: 1 }],
-    success_url: `${SITE_URL}/app.html?subscription=success`,
-    cancel_url: `${SITE_URL}/pricing.html?subscription=cancelled`,
+    success_url: `${SITE_URL}/admin.html?tab=plan-billing&subscription=success`,
+    cancel_url: `${SITE_URL}/admin.html?tab=plan-billing&subscription=cancelled`,
     subscription_data: {
       metadata: {
         plan,
-        period: period || 'monthly',
-        entity_id: String(entityId),
-        user_id: String(userId),
-        seat_limit: String(planConfig.seats)
-      }
+        period,
+        entity_id: String(user.entity_id),
+        user_id: String(user.id),
+        seat_limit: String(planConfig.seats),
+      },
     },
-    metadata: { plan, entity_id: String(entityId) }
+    metadata: {
+      plan,
+      entity_id: String(user.entity_id),
+    },
   });
 
-  return {
-    statusCode: 200, headers,
-    body: JSON.stringify({ success: true, url: session.url, session_id: session.id })
-  };
+  return resp(200, { success: true, url: session.url, session_id: session.id }, headers);
 }
 
-// ─── Billing Portal ──────────────────────────────────────────────────────────
+/* ─── Upgrade Plan (cancel old, create new checkout) ─── */
+async function handleUpgradePlan(event, user, headers) {
+  if (!['SUPER_ADMIN', 'ENTITY_ADMIN'].includes(user.role)) {
+    return resp(403, { success: false, error: 'Only admins can manage subscriptions.' }, headers);
+  }
 
+  const s = getStripe();
+  const body = JSON.parse(event.body || '{}');
+  const { plan, period } = body;
+
+  const planConfig = PRICE_MAP[plan];
+  if (!planConfig) throw new Error('Invalid plan: ' + plan);
+
+  const priceId = period === 'annual' ? planConfig.annual() : planConfig.monthly();
+  if (!priceId) throw new Error(`Stripe price ID not configured for ${plan}/${period}.`);
+
+  // Get current entity subscription info
+  const entityResult = await query(
+    'SELECT subscription_plan, subscription_status, stripe_subscription_id, stripe_customer_id FROM entities WHERE id = $1',
+    [user.entity_id]
+  );
+  const entity = entityResult.rows[0];
+
+  if (!entity) throw new Error('Entity not found.');
+
+  // Prevent "upgrading" to the same plan
+  if (entity.subscription_plan === plan && ['active', 'trialing'].includes(entity.subscription_status)) {
+    return resp(400, { success: false, error: 'You are already on this plan.' }, headers);
+  }
+
+  // Cancel existing Stripe subscription if active
+  if (entity.stripe_subscription_id && ['active', 'trialing'].includes(entity.subscription_status)) {
+    try {
+      await s.subscriptions.cancel(entity.stripe_subscription_id, {
+        prorate: true,
+      });
+      console.log(`🔄 Cancelled old subscription ${entity.stripe_subscription_id} for entity ${user.entity_id}`);
+    } catch (err) {
+      console.warn('Failed to cancel old subscription:', err.message);
+      // Continue anyway — the new subscription will take over
+    }
+  }
+
+  // Reset extra seats since plan is changing
+  await query(
+    `UPDATE entities SET subscription_status = 'none', subscription_plan = NULL, stripe_subscription_id = NULL, extra_seats = 0 WHERE id = $1`,
+    [user.entity_id]
+  );
+
+  // Create new checkout session
+  let stripeCustomerId = await getOrCreateCustomer(s, user);
+
+  const session = await s.checkout.sessions.create({
+    customer: stripeCustomerId,
+    mode: 'subscription',
+    payment_method_types: ['card'],
+    line_items: [{ price: priceId, quantity: 1 }],
+    success_url: `${SITE_URL}/admin.html?tab=plan-billing&subscription=success`,
+    cancel_url: `${SITE_URL}/admin.html?tab=plan-billing&subscription=cancelled`,
+    subscription_data: {
+      metadata: {
+        plan,
+        period,
+        entity_id: String(user.entity_id),
+        user_id: String(user.id),
+        seat_limit: String(planConfig.seats),
+      },
+    },
+    metadata: {
+      plan,
+      entity_id: String(user.entity_id),
+    },
+  });
+
+  return resp(200, { success: true, url: session.url, session_id: session.id }, headers);
+}
+
+/* ─── Billing Portal ─── */
 async function handlePortal(user, headers) {
   const s = getStripe();
-  const userId = user.userId || user.id;
-  const userResult = await query('SELECT stripe_customer_id FROM users WHERE id = $1', [userId]);
-  const customerId = userResult.rows[0]?.stripe_customer_id;
+  const result = await query('SELECT stripe_customer_id FROM entities WHERE id = $1', [user.entity_id]);
+  const customerId = result.rows[0]?.stripe_customer_id;
   if (!customerId) throw new Error('No subscription found. Please subscribe first.');
 
   const portalSession = await s.billingPortal.sessions.create({
     customer: customerId,
-    return_url: `${SITE_URL}/admin.html`
+    return_url: `${SITE_URL}/admin.html`,
   });
 
-  return { statusCode: 200, headers, body: JSON.stringify({ success: true, url: portalSession.url }) };
+  return resp(200, { success: true, url: portalSession.url }, headers);
 }
 
-// ─── Get Subscription ────────────────────────────────────────────────────────
-
+/* ─── Get Current Subscription (with Stripe fallback sync) ─── */
 async function handleGetSubscription(user, headers) {
-  const entityId = user.entityId || user.entity_id;
+  const result = await query(
+    `SELECT subscription_plan, subscription_status, stripe_subscription_id,
+            subscription_current_period_end, stripe_customer_id
+     FROM entities WHERE id = $1`,
+    [user.entity_id]
+  );
 
-  // Check entity billing columns first
-  try {
-    const entResult = await query(
-      `SELECT subscription_plan, subscription_status, stripe_subscription_id, subscription_current_period_end
-       FROM entities WHERE id = $1`, [entityId]
-    );
-    if (entResult.rows.length > 0 && entResult.rows[0].subscription_status === 'active') {
-      const ent = entResult.rows[0];
-      const planKey = ent.subscription_plan;
-      const seatLimit = PLANS[planKey]?.seats || 10;
-      return { statusCode: 200, headers, body: JSON.stringify({
-        success: true,
-        subscription: {
-          plan: planKey,
-          seat_limit: seatLimit,
-          status: ent.subscription_status,
-          current_period_end: ent.subscription_current_period_end,
-          stripe_subscription_id: ent.stripe_subscription_id
-        }
-      })};
-    }
-  } catch (e) {
-    console.warn('Entity subscription query failed:', e.message);
+  if (!result.rows.length) {
+    return resp(200, { success: true, subscription: null }, headers);
   }
 
-  // Fallback: entity_subscriptions table
-  try {
-    const subResult = await query(
-      `SELECT stripe_subscription_id, plan_name, seat_limit, status, current_period_end
-       FROM entity_subscriptions WHERE entity_id = $1 AND status IN ('active', 'trialing')
-       ORDER BY created_at DESC LIMIT 1`, [entityId]
-    );
-    if (subResult.rows.length > 0) {
-      const sub = subResult.rows[0];
-      return { statusCode: 200, headers, body: JSON.stringify({
-        success: true,
-        subscription: {
-          plan: sub.plan_name,
-          seat_limit: sub.seat_limit,
-          status: sub.status,
-          current_period_end: sub.current_period_end,
-          stripe_subscription_id: sub.stripe_subscription_id
-        }
-      })};
+  let e = result.rows[0];
+
+  // Fallback: if DB has no active subscription but has a Stripe customer, query Stripe directly
+  if ((!e.subscription_status || e.subscription_status === 'none') && e.stripe_customer_id) {
+    try {
+      const s = getStripe();
+      const subs = await s.subscriptions.list({ customer: e.stripe_customer_id, status: 'all', limit: 1 });
+      if (subs.data.length > 0) {
+        const sub = subs.data[0];
+        const plan = sub.metadata?.plan || inferPlanFromSubscription(sub) || 'professional';
+        const periodEnd = sub.current_period_end ? new Date(sub.current_period_end * 1000) : null;
+
+        await query(`
+          UPDATE entities
+          SET stripe_subscription_id = $1,
+              subscription_status = $2,
+              subscription_plan = $3,
+              subscription_current_period_end = $4
+          WHERE id = $5
+        `, [sub.id, sub.status, plan, periodEnd, user.entity_id]);
+
+        e = { ...e, stripe_subscription_id: sub.id, subscription_status: sub.status, subscription_plan: plan, subscription_current_period_end: periodEnd };
+        console.log(`🔄 Synced subscription from Stripe for entity ${user.entity_id}: ${plan} (${sub.status})`);
+      }
+    } catch (err) {
+      console.warn('Stripe fallback sync failed:', err.message);
     }
-  } catch (e) {
-    console.warn('entity_subscriptions query failed:', e.message);
   }
 
-  return { statusCode: 200, headers, body: JSON.stringify({ success: true, subscription: null }) };
+  const planConfig = PRICE_MAP[e.subscription_plan] || {};
+
+  return resp(200, {
+    success: true,
+    subscription: e.subscription_status && e.subscription_status !== 'none' ? {
+      plan: e.subscription_plan,
+      plan_label: planConfig.label || e.subscription_plan,
+      status: e.subscription_status,
+      seat_limit: planConfig.seats || 5,
+      current_period_end: e.subscription_current_period_end,
+      stripe_subscription_id: e.stripe_subscription_id,
+    } : null,
+  }, headers);
 }
 
-// ─── Seat Usage ──────────────────────────────────────────────────────────────
+function inferPlanFromSubscription(sub) {
+  const priceId = sub.items?.data?.[0]?.price?.id;
+  if (!priceId) return null;
+  if (priceId === process.env.STRIPE_PRICE_STARTER_MONTHLY || priceId === process.env.STRIPE_PRICE_STARTER_ANNUAL) return 'starter';
+  if (priceId === process.env.STRIPE_PRICE_PRO_MONTHLY || priceId === process.env.STRIPE_PRICE_PRO_ANNUAL) return 'professional';
+  if (priceId === process.env.STRIPE_PRICE_CORP_MONTHLY || priceId === process.env.STRIPE_PRICE_CORP_ANNUAL) return 'corporate';
+  return null;
+}
 
+/* ─── Seat Usage ─── */
 async function handleSeatUsage(user, headers) {
-  const entityId = user.entityId || user.entity_id;
-  const userId = user.userId || user.id;
+  const entityId = user.entity_id;
 
-  const countResult = await query(
-    'SELECT COUNT(*) as seat_count FROM users WHERE entity_id = $1 AND is_active = true', [entityId]
-  );
+  const [countResult, entityResult] = await Promise.all([
+    query('SELECT COUNT(*) AS seat_count FROM users WHERE entity_id = $1 AND is_active = true', [entityId]),
+    query('SELECT subscription_plan, subscription_status, extra_seats FROM entities WHERE id = $1', [entityId]),
+  ]);
+
   const seatsUsed = parseInt(countResult.rows[0]?.seat_count || '0');
+  const entity = entityResult.rows[0] || {};
+  const planConfig = PRICE_MAP[entity.subscription_plan] || {};
+  const extraSeats = parseInt(entity.extra_seats || '0');
+  const baseSeatLimit = planConfig.seats || 1;
+  const totalSeatLimit = baseSeatLimit + extraSeats;
 
-  let plan = null, seatLimit = 10, status = 'none';
+  return resp(200, {
+    success: true,
+    seat_usage: {
+      plan: entity.subscription_plan || null,
+      plan_label: planConfig.label || 'No Plan',
+      seats_used: seatsUsed,
+      seat_limit: totalSeatLimit,
+      base_seat_limit: baseSeatLimit,
+      extra_seats: extraSeats,
+      extra_seat_allowed: planConfig.extraSeatPrice !== null && planConfig.extraSeatPrice !== undefined,
+      extra_seat_price: planConfig.extraSeatPrice || null,
+      status: entity.subscription_status || 'none',
+    },
+  }, headers);
+}
 
-  // Check entities table
-  try {
-    const entResult = await query(
-      'SELECT subscription_plan, subscription_status FROM entities WHERE id = $1', [entityId]
-    );
-    if (entResult.rows.length > 0 && entResult.rows[0].subscription_plan) {
-      plan = entResult.rows[0].subscription_plan;
-      seatLimit = PLANS[plan]?.seats || 10;
-      status = entResult.rows[0].subscription_status || 'none';
-    }
-  } catch (e) {
-    console.warn('Entity billing query failed:', e.message);
+/* ─── Buy Extra Seats ─── */
+async function handleBuyExtraSeats(event, user, headers) {
+  if (!['SUPER_ADMIN', 'ENTITY_ADMIN'].includes(user.role)) {
+    return resp(403, { success: false, error: 'Only admins can purchase extra seats.' }, headers);
   }
 
-  const planLabel = plan ? (PLANS[plan]?.name || plan.charAt(0).toUpperCase() + plan.slice(1)) : 'No Plan';
+  const body = JSON.parse(event.body || '{}');
+  const quantity = parseInt(body.quantity);
+  if (!quantity || quantity < 1 || quantity > 100) {
+    return resp(400, { success: false, error: 'Invalid seat quantity (1-100).' }, headers);
+  }
 
-  return {
-    statusCode: 200, headers,
-    body: JSON.stringify({
-      success: true,
-      seat_usage: {
-        plan, plan_label: planLabel,
-        seats_used: seatsUsed,
-        seat_limit: seatLimit,
-        status
+  // Get current entity subscription info
+  const entityResult = await query(
+    'SELECT subscription_plan, subscription_status, stripe_subscription_id, extra_seats FROM entities WHERE id = $1',
+    [user.entity_id]
+  );
+  const entity = entityResult.rows[0];
+  if (!entity || !['active', 'trialing'].includes(entity.subscription_status)) {
+    return resp(403, { success: false, error: 'Active subscription required to purchase extra seats.' }, headers);
+  }
+
+  const planConfig = PRICE_MAP[entity.subscription_plan];
+  if (!planConfig || planConfig.extraSeatPrice === null || planConfig.extraSeatPrice === undefined) {
+    return resp(403, { success: false, error: 'Extra seats are not available on your current plan. Please upgrade.' }, headers);
+  }
+
+  // Simply increment extra_seats in the database
+  // The admin can manage actual Stripe billing through the billing portal
+  const currentExtra = parseInt(entity.extra_seats || '0');
+  const newExtra = currentExtra + quantity;
+
+  await query('UPDATE entities SET extra_seats = $1 WHERE id = $2', [newExtra, user.entity_id]);
+
+  // If there's a Stripe subscription, create a one-time invoice item for the extra seats
+  if (entity.stripe_subscription_id) {
+    try {
+      const s = getStripe();
+      const customerResult = await query('SELECT stripe_customer_id FROM entities WHERE id = $1', [user.entity_id]);
+      const customerId = customerResult.rows[0]?.stripe_customer_id;
+
+      if (customerId) {
+        // Add a recurring price for extra seats on the subscription
+        // First check if an extra-seat price exists, otherwise create an invoice item
+        await s.invoiceItems.create({
+          customer: customerId,
+          amount: planConfig.extraSeatPrice * 100 * quantity, // cents
+          currency: 'usd',
+          description: `${quantity} extra seat(s) — ${planConfig.label} plan`,
+        });
+        console.log(`💺 Added ${quantity} extra seat(s) for entity ${user.entity_id}, invoiced $${planConfig.extraSeatPrice * quantity}`);
       }
-    })
+    } catch (err) {
+      console.warn('Stripe invoice item creation failed (seats still added):', err.message);
+    }
+  }
+
+  return resp(200, {
+    success: true,
+    message: `${quantity} extra seat(s) added successfully.`,
+    extra_seats: newExtra,
+    total_seat_limit: (planConfig.seats || 1) + newExtra,
+  }, headers);
+}
+
+
+async function getOrCreateCustomer(s, user) {
+  const result = await query('SELECT stripe_customer_id FROM entities WHERE id = $1', [user.entity_id]);
+  const existingId = result.rows[0]?.stripe_customer_id;
+
+  if (existingId) {
+    // Verify the customer still exists in Stripe
+    try {
+      await s.customers.retrieve(existingId);
+      return existingId;
+    } catch (err) {
+      console.warn(`Stale Stripe customer ${existingId}, creating new one`);
+    }
+  }
+
+  const customer = await s.customers.create({
+    email: user.email,
+    name: user.entity_name || user.full_name || user.email,
+    metadata: { entity_id: String(user.entity_id), user_id: String(user.id) },
+  });
+
+  await query('UPDATE entities SET stripe_customer_id = $1 WHERE id = $2', [customer.id, user.entity_id]);
+  return customer.id;
+}
+
+function corsHeaders() {
+  return {
+    'Content-Type': 'application/json',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   };
 }
 
-// ─── Webhook ─────────────────────────────────────────────────────────────────
-
-async function handleWebhook(event, headers) {
-  const s = getStripe();
-  const sig = event.headers['stripe-signature'];
-  const STRIPE_WEBHOOK_SECRET = process.env.STRIPE_WEBHOOK_SECRET;
-
-  let stripeEvent;
-  try {
-    if (STRIPE_WEBHOOK_SECRET) {
-      stripeEvent = s.webhooks.constructEvent(event.body, sig, STRIPE_WEBHOOK_SECRET);
-    } else {
-      stripeEvent = JSON.parse(event.body);
-    }
-  } catch (err) {
-    console.error('Webhook signature verification failed:', err.message);
-    return { statusCode: 400, headers, body: JSON.stringify({ error: 'Webhook verification failed' }) };
-  }
-
-  switch (stripeEvent.type) {
-    case 'checkout.session.completed': {
-      const session = stripeEvent.data.object;
-      if (session.mode === 'subscription') {
-        await onCheckoutCompleted(session);
-      }
-      break;
-    }
-    case 'customer.subscription.updated':
-    case 'customer.subscription.deleted': {
-      await onSubscriptionChanged(stripeEvent.data.object);
-      break;
-    }
-    case 'invoice.payment_failed': {
-      await onPaymentFailed(stripeEvent.data.object);
-      break;
-    }
-  }
-
-  return { statusCode: 200, headers, body: JSON.stringify({ received: true }) };
-}
-
-async function onCheckoutCompleted(session) {
-  const plan = session.metadata?.plan || 'starter';
-  const entityId = session.metadata?.entity_id;
-  const seatLimit = parseInt(session.metadata?.seat_limit || PLANS[plan]?.seats || 10);
-  const subscriptionId = session.subscription;
-
-  if (!entityId) { console.warn('No entity_id in session metadata'); return; }
-
-  try {
-    // Update entities table directly
-    await query(`
-      UPDATE entities
-      SET stripe_customer_id = $1,
-          stripe_subscription_id = $2,
-          subscription_status = 'active',
-          subscription_plan = $3,
-          subscription_current_period_end = NULL
-      WHERE id = $4
-    `, [session.customer, subscriptionId, plan, entityId]);
-
-    // Also save to entity_subscriptions for history
-    try {
-      await query(`
-        UPDATE entity_subscriptions SET status = 'replaced', updated_at = NOW()
-        WHERE entity_id = $1 AND status IN ('active', 'trialing')`, [entityId]);
-
-      await query(`
-        INSERT INTO entity_subscriptions (entity_id, stripe_subscription_id, stripe_customer_id, plan_name, seat_limit, status)
-        VALUES ($1, $2, $3, $4, $5, 'active')`,
-        [entityId, subscriptionId, session.customer, plan, seatLimit]);
-    } catch (e) {
-      console.warn('entity_subscriptions save failed (table may not exist):', e.message);
-    }
-
-    console.log(`✅ Subscription activated: entity=${entityId} plan=${plan} seats=${seatLimit}`);
-  } catch (e) {
-    console.error('Error saving subscription:', e.message);
-  }
-}
-
-async function onSubscriptionChanged(sub) {
-  try {
-    await query(`
-      UPDATE entities
-      SET subscription_status = $1,
-          subscription_current_period_end = to_timestamp($2)
-      WHERE stripe_subscription_id = $3
-    `, [sub.status, sub.current_period_end, sub.id]);
-
-    // Also update entity_subscriptions
-    try {
-      await query(`
-        UPDATE entity_subscriptions
-        SET status = $1, current_period_end = to_timestamp($2), updated_at = NOW()
-        WHERE stripe_subscription_id = $3
-      `, [sub.status, sub.current_period_end, sub.id]);
-    } catch (e) { /* table may not exist */ }
-
-    console.log(`✅ Subscription ${sub.id} → ${sub.status}`);
-  } catch (e) {
-    console.error('Error updating subscription:', e.message);
-  }
-}
-
-async function onPaymentFailed(invoice) {
-  const subId = invoice.subscription;
-  if (!subId) return;
-  try {
-    await query(`
-      UPDATE entities SET subscription_status = 'past_due'
-      WHERE stripe_subscription_id = $1
-    `, [subId]);
-    console.log(`⚠️ Payment failed for subscription ${subId}`);
-  } catch (e) {
-    console.error('Error handling payment failure:', e.message);
-  }
+function resp(statusCode, body, headers = {}) {
+  return { statusCode, headers: { ...corsHeaders(), ...headers }, body: JSON.stringify(body) };
 }

@@ -9,8 +9,8 @@
   <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+  
   <!-- App Styles -->
   <link rel="stylesheet" href="/assets/css/app.css">
 
@@ -27,29 +27,33 @@
 
       <!-- Desktop Navigation -->
       <div class="nav-links">
-        <a href="app.html" class="nav-link active">Ledger</a>
-        <a href="#" class="nav-link" data-page="reports">Reports</a>
-        <a href="#" class="nav-link" data-page="audit">Audit</a>
+        <a href="app.html" class="nav-link active" data-i18n="nav.ledger">Ledger</a>
+        <a href="#" class="nav-link" data-page="reports" data-i18n="nav.reports">Reports</a>
+        <a href="#" class="nav-link" data-page="audit" data-i18n="nav.audit">Audit</a>
         <!-- Admin-only Button -->
-        <a href="admin.html" id="adminButton" class="btn btn-gold hidden">Admin Panel</a>
+        <a href="admin.html" id="adminButton" class="btn btn-gold hidden" data-i18n="nav.adminPanel">Admin Panel</a>
       </div>
 
-      <!-- User Dropdown -->
-      <div class="user-dropdown" id="userDropdown">
-        <button class="user-trigger" id="userTrigger">
-          <div class="user-avatar" id="userAvatar">--</div>
-          <span class="user-name" id="userName">Loading...</span>
-          <svg class="chevron" width="14" height="14" viewBox="0 0 24 24">
-            <polyline points="6 9 12 15 18 9" fill="none" stroke="currentColor" stroke-width="2"/>
-          </svg>
-        </button>
-        <div class="user-menu" id="userMenu">
-          <div class="user-menu-header">
-            <span class="user-menu-email" id="userEmail"></span>
-            <span class="user-menu-role" id="userRole"></span>
+      <!-- User Dropdown + Language Switcher wrapper -->
+      <div class="nav-right-group">
+        <div class="user-dropdown" id="userDropdown">
+          <button class="user-trigger" id="userTrigger">
+            <div class="user-avatar" id="userAvatar">--</div>
+            <span class="user-name" id="userName">Loading...</span>
+            <svg class="chevron" width="14" height="14" viewBox="0 0 24 24">
+              <polyline points="6 9 12 15 18 9" fill="none" stroke="currentColor" stroke-width="2"/>
+            </svg>
+          </button>
+          <div class="user-menu" id="userMenu">
+            <div class="user-menu-header">
+              <span class="user-menu-email" id="userEmail"></span>
+              <span class="user-menu-role" id="userRole"></span>
+            </div>
+            <div class="user-menu-divider"></div>
+            <button class="user-menu-item danger" onclick="logout()">Log out</button>
           </div>
-          <div class="user-menu-divider"></div>
-          <button class="user-menu-item danger" onclick="logout()">Log out</button>
+											   
+																				   
         </div>
       </div>
 
@@ -65,11 +69,11 @@
 
     <!-- Mobile Menu -->
     <div class="mobile-menu hidden" id="mobileMenu">
-      <a href="#" class="mobile-nav-link" data-page="ledger">Ledger</a>
-      <a href="#" class="mobile-nav-link" data-page="reports">Reports</a>
-      <a href="#" class="mobile-nav-link" data-page="audit">Audit</a>
+      <a href="#" class="mobile-nav-link" data-page="ledger" data-i18n="nav.ledger">Ledger</a>
+      <a href="#" class="mobile-nav-link" data-page="reports" data-i18n="nav.reports">Reports</a>
+      <a href="#" class="mobile-nav-link" data-page="audit" data-i18n="nav.audit">Audit</a>
       <div class="mobile-auth">
-        <button class="btn btn-outline full-width" onclick="logout()">Logout</button>
+        <button class="btn btn-outline full-width" onclick="logout()" data-i18n="nav.logout">Logout</button>
       </div>
     </div>
   </nav>
@@ -93,11 +97,11 @@
         </div>
         <div class="page-header-stats">
           <div class="stat-badge">
-            <span class="stat-label">Total Shareholders</span>
+            <span class="stat-label" data-i18n="app.totalShareholders">Total Shareholders</span>
             <span class="stat-value" id="totalShareholdersCount">0</span>
           </div>
           <div class="stat-badge">
-            <span class="stat-label">Total Shares</span>
+            <span class="stat-label" data-i18n="app.totalShares">Total Shares</span>
             <span class="stat-value" id="totalSharesCount">0</span>
           </div>
         </div>
@@ -113,21 +117,21 @@
                <line x1="20" y1="8" x2="20" y2="14"></line>
                <line x1="23" y1="11" x2="17" y2="11"></line>
              </svg>
-            Add Shareholder
+            <span data-i18n="app.addShareholder">Add Shareholder</span>
            </button>
            <button class="btn btn-primary" onclick="openIssueSharesModal()"> 
              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"> 
                <line x1="12" y1="5" x2="12" y2="19"></line> 
                <line x1="5" y1="12" x2="19" y2="12"></line> 
              </svg> 
-            Issue Shares
+            <span data-i18n="app.issueShares">Issue Shares</span>
            </button>
            <button class="btn btn-primary" onclick="openTransferStockModal()">
              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
                <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
              </svg>
-            Transfer Stock
+            <span data-i18n="app.transferStock">Transfer Stock</span>
            </button>
            <!-- Corporate Actions (Admin/SuperAdmin only) -->
            <div class="toolbar-dropdown" id="corporateActionsDropdown">
@@ -137,7 +141,7 @@
                  <line x1="3" y1="9" x2="21" y2="9"></line>
                  <line x1="9" y1="21" x2="9" y2="9"></line>
                </svg>
-               Corporate Actions
+               <span data-i18n="app.corporateActions">Corporate Actions</span>
                <svg class="chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                  <polyline points="6 9 12 15 18 9"></polyline>
                </svg>
@@ -149,7 +153,7 @@
                    <line x1="15" y1="9" x2="9" y2="15"></line>
                    <line x1="9" y1="9" x2="15" y2="15"></line>
                  </svg>
-                 Cancel Stock
+                 <span data-i18n="app.cancelStock">Cancel Stock</span>
                </button>
                <button class="toolbar-dropdown-item" onclick="openSplitModal('REVERSE'); closeCorporateActionsMenu();">
                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -158,7 +162,7 @@
                    <polyline points="7 23 3 19 7 15"></polyline>
                    <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
                  </svg>
-                 Reverse Split
+                 <span data-i18n="app.reverseSplit">Reverse Split</span>
                </button>
                <button class="toolbar-dropdown-item" onclick="openSplitModal('FORWARD'); closeCorporateActionsMenu();">
                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -167,7 +171,7 @@
                    <polyline points="17 23 21 19 17 15"></polyline>
                    <path d="M3 13v2a4 4 0 0 0 4 4h14"></path>
                  </svg>
-                 Forward Split
+                 <span data-i18n="app.forwardSplit">Forward Split</span>
                </button>
              </div>
            </div>
@@ -179,7 +183,7 @@
                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
                <rect x="6" y="14" width="12" height="8"></rect>
              </svg>
-            Print
+            <span data-i18n="app.print">Print</span>
            </button>
            <button class="btn btn-ghost" onclick="openCapTableModal()">
              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -188,7 +192,7 @@
                <line x1="16" y1="13" x2="8" y2="13"></line> 
                <line x1="16" y1="17" x2="8" y2="17"></line>
              </svg>
-            Cap Table
+            <span data-i18n="app.capTable">Cap Table</span>
            </button>
          </div>
        </div>
@@ -225,13 +229,13 @@
         </div>
 
         <div class="filter-actions">
-          <button class="btn btn-ghost" onclick="resetFilters()">Reset</button>
+          <button class="btn btn-ghost" onclick="resetFilters()" data-i18n="app.reset">Reset</button>
           <button class="btn btn-ghost" onclick="toggleSortOrder()" id="sortBtn" title="Sort by name">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <line x1="12" y1="5" x2="12" y2="19"></line>
               <polyline points="19 12 12 19 5 12"></polyline>
             </svg>
-            Sort
+            <span data-i18n="app.sort">Sort</span>
           </button>
           <button class="btn btn-primary" onclick="exportCSV()">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -239,7 +243,7 @@
               <polyline points="7 10 12 15 17 10"></polyline>
               <line x1="12" y1="15" x2="12" y2="3"></line>
             </svg>
-            Export
+            <span data-i18n="app.export">Export</span>
           </button>
         </div>
       </div>
@@ -802,6 +806,8 @@
 <!-- Toast Container -->
 <div class="toast-container" id="toastContainer"></div>
 
+<!-- i18n -->
+<script src="/assets/js/i18n.js"></script>
 <!-- App Script - handles all dynamic behavior -->
 <script src="/assets/js/app.js"></script>
 </body>

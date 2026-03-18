@@ -300,6 +300,7 @@ exports.handler = async (event) => {
 
       // Generate certificate number inside transaction (using dedicated client)
       const cert = await withTransaction(async (client) => {
+	 
         const certNumber = await generateCertificateNumber(client, entityId, entity.name, abbrevStockType(stockType.stock_type));
 
         const insertRes = await client.query(`
@@ -363,6 +364,7 @@ exports.handler = async (event) => {
         });
 
         return json(201, { success: true, certificate: cert }, headers);
+	
     }
 
     /* ===== POST: Cancel certificate ===== */
@@ -438,6 +440,7 @@ exports.handler = async (event) => {
       }
 
       const newCert = await withTransaction(async (client) => {
+	 
         // Cancel old certificate
         await client.query(
           `UPDATE stock_certificates SET status = 'CANCELLED', cancelled_at = NOW(), cancelled_reason = $1, updated_at = NOW() WHERE id = $2`,
@@ -516,6 +519,7 @@ exports.handler = async (event) => {
         });
 
         return json(201, { success: true, old_certificate_id: certificate_id, new_certificate: newCert }, headers);
+	
     }
 
     /* ===== POST: Report Lost Certificate (mark old REPLACED + create new with lost_certificate_* fields) ===== */
@@ -555,6 +559,7 @@ exports.handler = async (event) => {
       }
 
       const newCert = await withTransaction(async (client) => {
+	 
         // Generate new replacement certificate
         const newCertNumber = await generateCertificateNumber(client, lostCert.entity_id, lostCert.entity_name, abbrevStockType(lostCert.stock_type));
 
@@ -633,6 +638,7 @@ exports.handler = async (event) => {
         });
 
         return json(201, { success: true, lost_certificate_id: certificate_id, new_certificate: newCert }, headers);
+	
     }
 
     /* ===== POST: Generate Lost Certificate Affidavit PDF ===== */

@@ -107,6 +107,9 @@ async function apiCall(path, options = {}) {
     });
 
     clearTimeout(timeoutId);
+			 
+				
+   
 
     if (res.status === 401) {
       logout();
@@ -125,6 +128,7 @@ async function apiCall(path, options = {}) {
     }
     throw error;
   }
+			  
 }
 
 /* ================= INITIALIZATION ================= */
@@ -959,14 +963,24 @@ function updateSortButton() {
 
 /* ================= EXPORT ================= */
 function exportCSV() {
-  // Export book entries as individual rows
+  // Export book entries as individual rows, enriched with shareholder info
   const allBookEntries = [];
   
-  // Collect all book entries from state
+  // Build a lookup from gridData for shareholder info
+  const shareholderMap = {};
+  state.gridData.forEach(sh => {
+    shareholderMap[sh.shareholder_id] = {
+      id: sh.shareholder_id,
+      name: sh.shareholder_name || sh.name || ''
+    };
+  });
+  
+  // Collect all book entries enriched with shareholder data
   Object.keys(state.shareholderBookEntries).forEach(shareholderId => {
     const entries = state.shareholderBookEntries[shareholderId];
+    const shInfo = shareholderMap[shareholderId] || { id: shareholderId, name: '' };
     entries.forEach(entry => {
-      allBookEntries.push(entry);
+      allBookEntries.push({ ...entry, _shId: shInfo.id, _shName: shInfo.name });
     });
   });
   
@@ -974,6 +988,13 @@ function exportCSV() {
     showToast('No book entries to export', 'warning');
     return;
   }
+
+  // Sort by shareholder name then date
+  allBookEntries.sort((a, b) => {
+    const nameComp = (a._shName || '').localeCompare(b._shName || '');
+    if (nameComp !== 0) return nameComp;
+    return (b.transaction_date || '').localeCompare(a.transaction_date || '');
+  });
   
   // Build CSV headers
   const headers = [
@@ -981,20 +1002,53 @@ function exportCSV() {
     'Shareholder ID',
     'Shareholder Name',
     'Stock Type',
+    'Series',
+    'Transaction Type',
     'Shares',
+    'Certificate #',
     'Date',
-    'Status'
+    'Notes'
   ];
+
+  // Helper to escape CSV values
+  const csvEscape = (val) => {
+    if (val == null) return '';
+    const str = String(val);
+    if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+      return `"${str.replace(/"/g, '""')}"`;
+    }
+    return str;
+  };
+
+  // Format shares as integer (no decimals for whole numbers)
+  const formatShares = (val) => {
+    const num = parseFloat(val);
+    if (isNaN(num)) return '0';
+    return Number.isInteger(num) ? num.toString() : num.toFixed(4);
+  };
+
+  // Format date nicely
+  const formatDate = (val) => {
+    if (!val) return '';
+    try {
+      const d = new Date(val);
+      if (isNaN(d.getTime())) return val;
+      return d.toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
+    } catch { return val; }
+  };
   
   // Build CSV rows
   const rows = allBookEntries.map(entry => [
     entry.id,
-    entry.shareholder_id,
-    `"${(entry.shareholder_name || '').replace(/"/g, '""')}"`,
-    `"${(entry.stock_type_name || '').replace(/"/g, '""')}"`,
-    entry.shares,
-    entry.date,
-    entry.status
+    entry._shId,
+    csvEscape(entry._shName),
+    csvEscape(entry.stock_type_name || entry.stock_type || ''),
+    csvEscape(entry.series || ''),
+    csvEscape(entry.transaction_type || ''),
+    formatShares(entry.shares),
+    csvEscape(entry.certificate_number || ''),
+    formatDate(entry.transaction_date),
+    csvEscape(entry.notes || '')
   ]);
   
   // Combine headers and rows

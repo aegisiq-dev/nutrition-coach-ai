@@ -602,7 +602,11 @@
   gap: 1.5rem;
 }
 
-@media (max-width: 768px) {
+.plan-billing-grid .seat-card {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 1400px) {
   .plan-billing-grid { grid-template-columns: 1fr; }
 }
 
@@ -861,4 +865,87 @@
 .role-badge.viewer {
   background: rgba(149, 165, 166, 0.15);
   color: #95a5a6;
+}
+
+/* ===============================
+   System Settings
+================================ */
+.settings-section {
+  max-width: 720px;
+}
+
+.settings-card {
+  background: var(--gradient-card, linear-gradient(135deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01)));
+  border: 1px solid var(--border-color, #333);
+  border-radius: 12px;
+  padding: 0;
+  overflow: hidden;
+}
+
+.settings-card.disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.settings-card-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--border-color, #333);
+}
+
+.settings-card-header svg {
+  color: var(--gold, #c9a84c);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.settings-card-header h3 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary, #fff);
+}
+
+.settings-description {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-muted, #888);
+  line-height: 1.5;
+}
+
+.settings-card-body {
+  padding: 20px 24px;
+  display: flex;
+  align-items: flex-end;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.settings-current-lang {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+}
+
+.settings-lang-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, var(--gold, #c9a84c), #b8973f);
+  color: #000;
+  font-weight: 700;
+  font-size: 0.8rem;
+  letter-spacing: 0.5px;
+}
+
+#settingsLangName {
+  font-size: 0.9rem;
+  color: var(--text-secondary, #ccc);
+  font-weight: 500;
 }

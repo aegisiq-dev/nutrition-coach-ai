@@ -198,6 +198,29 @@ const AdminApp = {
 
     try { await this.loadEntities(); } catch (e) { console.error('Failed to load entities:', e); UI.toast('Failed to load entities', 'error'); }
     try { await this.loadInitialData(); } catch (e) { console.error('Failed to load initial data:', e); UI.toast('Failed to load initial data', 'error'); }
+
+    // Handle URL params for tab routing & subscription result
+    const urlParams = new URLSearchParams(window.location.search);
+    const tabParam = urlParams.get('tab');
+    const subResult = urlParams.get('subscription');
+    if (tabParam) {
+      this.switchTab(tabParam);
+    }
+    if (subResult === 'success') {
+      setTimeout(() => {
+        UI.toast('Subscription activated successfully!', 'success');
+        this.switchTab('plan-billing');
+      }, 500);
+    } else if (subResult === 'cancelled') {
+      setTimeout(() => {
+        UI.toast('Subscription checkout was cancelled.', 'error');
+        this.switchTab('plan-billing');
+      }, 500);
+    }
+    // Clean URL params without reload
+    if (tabParam || subResult) {
+      window.history.replaceState({}, '', window.location.pathname);
+    }
   },
 
   setupRoleBasedUI() {
@@ -218,7 +241,7 @@ const AdminApp = {
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === `panel-${tabName}`));
 
     // Update topbar title
-    const titleMap = { 'shareholders': 'Shareholders', 'stock-types': 'Stock Types', 'users': 'Users', 'entities': 'Entity Settings', 'certificates': 'Certificates', 'plan-billing': 'Plan & Billing' };
+    const titleMap = { 'shareholders': 'Shareholders', 'stock-types': 'Stock Types', 'users': 'Users', 'entities': 'Entity Settings', 'certificates': 'Certificates', 'plan-billing': 'Plan & Billing', 'system-settings': 'System Settings' };
     const titleEl = document.getElementById('adminPageTitle');
     if (titleEl) titleEl.textContent = titleMap[tabName] || 'Admin';
 
@@ -232,6 +255,7 @@ const AdminApp = {
     else if (tabName === 'entities') this.renderEntitiesTable();
     else if (tabName === 'certificates') this.loadCertificates();
     else if (tabName === 'plan-billing') this.loadPlanBilling();
+    else if (tabName === 'system-settings') this.loadSystemSettings();
   },
 
   /* ---- ENTITIES DATA ---- */
@@ -287,6 +311,7 @@ const AdminApp = {
     else if (this.state.currentTab === 'stock-types') this.loadStockTypes();
     else if (this.state.currentTab === 'users') this.loadUsers();
     else if (this.state.currentTab === 'certificates') this.loadCertificates();
+    else if (this.state.currentTab === 'system-settings') this.loadSystemSettings();
   },
 
   /* ---- SHAREHOLDERS ---- */
@@ -961,8 +986,12 @@ const AdminApp = {
     container.innerHTML = '<div class="loading-state"><div class="spinner"></div><span>Loading plan details...</span></div>';
 
     try {
-      const data = await API.get('/stripe?action=seat-usage');
-      if (!data || !data.seat_usage) {
+      // Call subscription first to trigger Stripe fallback sync if needed
+      await API.get('/billing?action=subscription');
+
+      // Now load seat usage (will reflect synced data)
+      const data = await API.get('/billing?action=seat-usage');
+      if (!data || !data.seat_usage || !data.seat_usage.plan || data.seat_usage.status === 'none') {
         this.renderNoPlan(container);
         return;
       }
@@ -978,29 +1007,58 @@ const AdminApp = {
       <div class="plan-card">
         <div class="plan-card-header">
           <div class="plan-icon">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect>
-              <line x1="1" y1="10" x2="23" y2="10"></line>
-            </svg>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+ 
+ 
+   
           </div>
           <div>
             <h3 class="plan-name">No Active Plan</h3>
-            <p class="plan-status">Subscribe to unlock full features</p>
+            <p class="plan-status">Choose a plan to get started</p>
           </div>
         </div>
         <div class="plan-card-body">
-          <p style="color:var(--text-muted);margin-bottom:1.5rem;">Choose a plan to manage your equity ledger with compliance-grade tools.</p>
-          <a href="/pricing.html" class="btn btn-gold">View Plans & Subscribe</a>
+ 
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin-top:1rem;">
+            <div class="plan-option" style="border:1px solid var(--border-color,#333);border-radius:8px;padding:1.25rem;text-align:center;">
+              <h4 style="margin:0 0 .5rem;color:var(--text-primary,#fff);">Starter</h4>
+              <p style="color:var(--text-muted);font-size:.85rem;margin:0 0 .25rem;">1 User Seat</p>
+              <p style="color:var(--text-muted);font-size:.75rem;margin:0 0 .5rem;">No extra seats</p>
+              <p style="color:var(--gold,#c9a84c);font-weight:700;font-size:1.25rem;margin:0 0 1rem;">$19<span style="font-size:.8rem;font-weight:400;">/mo</span></p>
+              <button class="btn btn-outline btn-sm" onclick="AdminApp.subscribePlan('starter','monthly')" style="width:100%;">Subscribe Monthly</button>
+              <button class="btn btn-gold btn-sm" onclick="AdminApp.subscribePlan('starter','annual')" style="width:100%;margin-top:.5rem;">Annual — $15/mo</button>
+            </div>
+            <div class="plan-option" style="border:2px solid var(--gold,#c9a84c);border-radius:8px;padding:1.25rem;text-align:center;position:relative;">
+              <span style="position:absolute;top:-10px;left:50%;transform:translateX(-50%);background:var(--gold,#c9a84c);color:#000;font-size:.7rem;padding:2px 10px;border-radius:20px;font-weight:600;">POPULAR</span>
+              <h4 style="margin:0 0 .5rem;color:var(--text-primary,#fff);">Professional</h4>
+              <p style="color:var(--text-muted);font-size:.85rem;margin:0 0 .25rem;">Up to 5 User Seats</p>
+              <p style="color:var(--text-muted);font-size:.75rem;margin:0 0 .5rem;">Extra seats: $7/seat/mo</p>
+              <p style="color:var(--gold,#c9a84c);font-weight:700;font-size:1.25rem;margin:0 0 1rem;">$59<span style="font-size:.8rem;font-weight:400;">/mo</span></p>
+              <button class="btn btn-outline btn-sm" onclick="AdminApp.subscribePlan('professional','monthly')" style="width:100%;">Subscribe Monthly</button>
+              <button class="btn btn-gold btn-sm" onclick="AdminApp.subscribePlan('professional','annual')" style="width:100%;margin-top:.5rem;">Annual — $47/mo</button>
+            </div>
+            <div class="plan-option" style="border:1px solid var(--border-color,#333);border-radius:8px;padding:1.25rem;text-align:center;">
+              <h4 style="margin:0 0 .5rem;color:var(--text-primary,#fff);">Corporate</h4>
+              <p style="color:var(--text-muted);font-size:.85rem;margin:0 0 .25rem;">Up to 25 User Seats</p>
+              <p style="color:var(--text-muted);font-size:.75rem;margin:0 0 .5rem;">Extra seats: $5/seat/mo</p>
+              <p style="color:var(--gold,#c9a84c);font-weight:700;font-size:1.25rem;margin:0 0 1rem;">$249<span style="font-size:.8rem;font-weight:400;">/mo</span></p>
+              <button class="btn btn-outline btn-sm" onclick="AdminApp.subscribePlan('corporate','monthly')" style="width:100%;">Subscribe Monthly</button>
+              <button class="btn btn-gold btn-sm" onclick="AdminApp.subscribePlan('corporate','annual')" style="width:100%;margin-top:.5rem;">Annual — $199/mo</button>
+            </div>
+          </div>
         </div>
       </div>
     `;
   },
 
   renderPlanBilling(container, usage) {
+    this._extraSeatPrice = usage.extra_seat_price || 7;
     const seatPercent = usage.seat_limit > 0 ? Math.min(100, Math.round((usage.seats_used / usage.seat_limit) * 100)) : 0;
     const isNearLimit = seatPercent >= 80;
     const isAtLimit = usage.seats_used >= usage.seat_limit;
-    const extraSeatCost = usage.plan === 'business' ? '$15' : '$20';
+    const extraSeatInfo = usage.extra_seat_allowed
+      ? `$${usage.extra_seat_price}/seat/mo`
+      : 'Not available — upgrade plan';
 
     container.innerHTML = `
       <div class="plan-billing-grid">
@@ -1021,10 +1079,73 @@ const AdminApp = {
             </div>
           </div>
           <div class="plan-card-body">
+            <div class="plan-details" style="margin-bottom:1rem;">
+              <div style="display:flex;justify-content:space-between;padding:.5rem 0;border-bottom:1px solid var(--border-color,#333);">
+                <span style="color:var(--text-muted);">Base Seats</span>
+                <span style="color:var(--text-primary,#fff);font-weight:600;">${usage.base_seat_limit || usage.seat_limit}</span>
+              </div>
+              ${usage.extra_seats > 0 ? `
+              <div style="display:flex;justify-content:space-between;padding:.5rem 0;border-bottom:1px solid var(--border-color,#333);">
+                <span style="color:var(--text-muted);">Extra Seats Purchased</span>
+                <span style="color:var(--text-primary,#fff);font-weight:600;">+${usage.extra_seats}</span>
+              </div>` : ''}
+              <div style="display:flex;justify-content:space-between;padding:.5rem 0;border-bottom:1px solid var(--border-color,#333);">
+                <span style="color:var(--text-muted);">Total Seat Capacity</span>
+                <span style="color:var(--gold,#c9a84c);font-weight:700;">${usage.seat_limit}</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;padding:.5rem 0;">
+                <span style="color:var(--text-muted);">Extra Seats</span>
+                <span style="color:var(--text-primary,#fff);font-size:.85rem;">${extraSeatInfo}</span>
+              </div>
+            </div>
             <div class="plan-actions">
               <button class="btn btn-outline btn-sm" onclick="AdminApp.openBillingPortal()">Manage Billing</button>
-              <a href="/pricing.html" class="btn btn-gold btn-sm">Upgrade Plan</a>
+	
             </div>
+          </div>
+        </div>
+
+        <!-- Change Plan Card -->
+        <div class="plan-card">
+          <div class="plan-card-header">
+            <div class="plan-icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/>
+                <polyline points="17 6 23 6 23 12"/>
+              </svg>
+            </div>
+            <div>
+              <h3 class="plan-name">Change Plan</h3>
+              <p class="plan-status">Switch to a different plan</p>
+            </div>
+          </div>
+          <div class="plan-card-body">
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;">
+              ${['starter','professional','corporate'].map(p => {
+                const isCurrent = usage.plan === p;
+                const labels = { starter: 'Starter', professional: 'Professional', corporate: 'Corporate' };
+                const seats = { starter: '1 Seat', professional: '5 Seats', corporate: '25 Seats' };
+                const monthlyPrices = { starter: 19, professional: 59, corporate: 249 };
+                const annualPrices = { starter: 15, professional: 47, corporate: 199 };
+                const borderStyle = isCurrent ? 'border:2px solid var(--gold,#c9a84c)' : 'border:1px solid var(--border-color,#333)';
+                return`
+                  <div class="plan-option" style="${borderStyle};border-radius:8px;padding:1rem;text-align:center;position:relative;${isCurrent ? 'opacity:.7;' : ''}">
+                    ${isCurrent ? '<span style="position:absolute;top:-10px;left:50%;transform:translateX(-50%);background:var(--gold,#c9a84c);color:#000;font-size:.65rem;padding:2px 8px;border-radius:20px;font-weight:600;">CURRENT</span>' : ''}
+                    <h4 style="margin:0 0 .35rem;color:var(--text-primary,#fff);font-size:.95rem;">${labels[p]}</h4>
+                    <p style="color:var(--text-muted);font-size:.8rem;margin:0 0 .75rem;">${seats[p]}</p>
+                    <p style="color:var(--gold,#c9a84c);font-weight:700;font-size:1.1rem;margin:0 0 .75rem;">$${monthlyPrices[p]}<span style="font-size:.75rem;font-weight:400;">/mo</span></p>
+                    ${isCurrent
+                      ? '<button class="btn btn-outline btn-sm" style="width:100%;cursor:default;" disabled>Current Plan</button>'
+                      : `<button class="btn btn-outline btn-sm" onclick="AdminApp.upgradePlan('${p}','monthly')" style="width:100%;">Switch Monthly</button>
+                         <button class="btn btn-gold btn-sm" onclick="AdminApp.upgradePlan('${p}','annual')" style="width:100%;margin-top:.35rem;">Annual — $${annualPrices[p]}/mo</button>`
+                    }
+                  </div>`;
+              }).join('')}
+            </div>
+            <p style="color:var(--text-muted);font-size:.75rem;margin:.75rem 0 0;text-align:center;">
+              Switching plans will cancel your current subscription and start a new one. Extra seats will be reset.
+            </p>
+          </div>
           </div>
         </div>
 
@@ -1061,7 +1182,7 @@ const AdminApp = {
                   <line x1="12" y1="9" x2="12" y2="13"/>
                   <line x1="12" y1="17" x2="12.01" y2="17"/>
                 </svg>
-                <span>Seat limit reached. Upgrade or purchase extra seats (${extraSeatCost}/user/mo).</span>
+                <span>Seat limit reached. ${usage.extra_seat_allowed ? `Purchase extra seats at ${extraSeatInfo}.` : 'Upgrade your plan to add more users.'}</span>
               </div>
             ` : isNearLimit ? `
               <div class="seat-warning mild">
@@ -1070,9 +1191,35 @@ const AdminApp = {
                   <line x1="12" y1="8" x2="12" y2="12"/>
                   <line x1="12" y1="16" x2="12.01" y2="16"/>
                 </svg>
-                <span>Nearing seat limit. Extra seats available at ${extraSeatCost}/user/mo.</span>
+                <span>Nearing seat limit. ${usage.extra_seat_allowed ? `Extra seats available at ${extraSeatInfo}.` : 'Consider upgrading your plan.'}</span>
               </div>
             ` : ''}
+
+            ${usage.extra_seat_allowed ? `
+              <div class="extra-seats-section" style="margin-top:1.25rem;padding-top:1rem;border-top:1px solid var(--border-color,#333);">
+                <h4 style="margin:0 0 .75rem;color:var(--text-primary,#fff);font-size:.95rem;">Purchase Extra Seats</h4>
+                <p style="color:var(--text-muted);font-size:.8rem;margin:0 0 .75rem;">
+                  Add more seats at <strong style="color:var(--gold,#c9a84c);">$${usage.extra_seat_price}/seat/month</strong>. Billed on your next invoice.
+                </p>
+                <div style="display:flex;align-items:center;gap:.75rem;">
+                  <div style="display:flex;align-items:center;border:1px solid var(--border-color,#333);border-radius:6px;overflow:hidden;">
+                    <button class="btn-table" onclick="AdminApp.adjustExtraSeatQty(-1)" style="padding:.5rem .75rem;border:none;border-right:1px solid var(--border-color,#333);background:var(--card-bg,#1a1a2e);color:var(--text-primary,#fff);cursor:pointer;font-size:1rem;">−</button>
+                    <input type="number" id="extraSeatQty" value="1" min="1" max="100" style="width:50px;text-align:center;border:none;background:var(--card-bg,#1a1a2e);color:var(--text-primary,#fff);font-size:.95rem;padding:.5rem 0;-moz-appearance:textfield;" onchange="AdminApp.validateExtraSeatQty()">
+                    <button class="btn-table" onclick="AdminApp.adjustExtraSeatQty(1)" style="padding:.5rem .75rem;border:none;border-left:1px solid var(--border-color,#333);background:var(--card-bg,#1a1a2e);color:var(--text-primary,#fff);cursor:pointer;font-size:1rem;">+</button>
+                  </div>
+                  <span id="extraSeatCost" style="color:var(--gold,#c9a84c);font-weight:600;font-size:.9rem;">$${usage.extra_seat_price}/mo</span>
+                  <button class="btn btn-gold btn-sm" onclick="AdminApp.buyExtraSeats()" id="buyExtraSeatsBtn" style="margin-left:auto;">
+                    Buy Seats
+                  </button>
+                </div>
+              </div>
+            ` : `
+              <div style="margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border-color,#333);">
+                <p style="color:var(--text-muted);font-size:.8rem;margin:0;">
+                  Extra seats are not available on your current plan. <a href="/pricing.html" style="color:var(--gold,#c9a84c);">Upgrade</a> to add more users.
+                </p>
+              </div>
+            `}
           </div>
         </div>
       </div>
@@ -1081,7 +1228,7 @@ const AdminApp = {
 
   async openBillingPortal() {
     try {
-      const data = await API.get('/stripe?action=portal');
+      const data = await API.get('/billing?action=portal');
       if (data && data.url) {
         window.open(data.url, '_blank');
       } else {
@@ -1090,6 +1237,146 @@ const AdminApp = {
     } catch (error) {
       UI.toast(error.message || 'Failed to open billing portal', 'error');
     }
+  },
+
+  async subscribePlan(plan, period) {
+    if (!Auth.isAdmin()) {
+      UI.toast('Only admins can subscribe to plans.', 'error');
+      return;
+    }
+    try {
+      UI.toast('Redirecting to checkout...', 'info');
+      const data = await API.post('/billing?action=create-checkout', { plan, period });
+      if (data && data.url) {
+        window.location.href = data.url;
+      } else {
+        UI.toast('Failed to create checkout session', 'error');
+      }
+    } catch (error) {
+      UI.toast(error.message || 'Checkout failed', 'error');
+    }
+  },
+
+  upgradePlan(plan, period) {
+    if (!Auth.isAdmin()) {
+      UI.toast('Only admins can change plans.', 'error');
+      return;
+    }
+
+    const labels = { starter: 'Starter', professional: 'Professional', corporate: 'Corporate' };
+    const monthlyPrices = { starter: 19, professional: 59, corporate: 249 };
+    const annualPrices = { starter: 15, professional: 47, corporate: 199 };
+    const price = period === 'annual' ? annualPrices[plan] : monthlyPrices[plan];
+
+    const msgEl = document.getElementById('confirmPlanChangeMsg');
+    if (msgEl) {
+      msgEl.innerHTML = `
+        You are about to switch to the <strong>${labels[plan]}</strong> plan (${period}).<br><br>
+        <strong>$${price}/mo</strong> will be charged going forward.<br><br>
+        <span style="color:var(--text-muted);font-size:.85rem;">
+          • Your current subscription will be cancelled immediately<br>
+          • Any purchased extra seats will be reset<br>
+          • A prorated credit will be applied to your new plan
+        </span>
+      `;
+    }
+
+    UI.openModal('confirmPlanChangeModal');
+
+    const proceedBtn = document.getElementById('confirmPlanChangeProceed');
+    const newBtn = proceedBtn.cloneNode(true);
+    proceedBtn.parentNode.replaceChild(newBtn, proceedBtn);
+
+    newBtn.addEventListener('click', async () => {
+      newBtn.disabled = true;
+      newBtn.textContent = 'Switching...';
+      UI.closeModal('confirmPlanChangeModal');
+
+      try {
+        UI.toast('Redirecting to checkout...', 'info');
+        const data = await API.post('/billing?action=upgrade-plan', { plan, period });
+        if (data && data.url) {
+          window.location.href = data.url;
+        } else {
+          UI.toast('Failed to create checkout session', 'error');
+        }
+      } catch (error) {
+        UI.toast(error.message || 'Plan change failed', 'error');
+      } finally {
+        newBtn.disabled = false;
+        newBtn.textContent = 'Confirm & Switch';
+      }
+    });
+  },
+
+  adjustExtraSeatQty(delta) {
+    const input = document.getElementById('extraSeatQty');
+    if (!input) return;
+    let val = parseInt(input.value) || 1;
+    val = Math.max(1, Math.min(100, val + delta));
+    input.value = val;
+    this.updateExtraSeatCost();
+  },
+
+  validateExtraSeatQty() {
+    const input = document.getElementById('extraSeatQty');
+    if (!input) return;
+    let val = parseInt(input.value) || 1;
+    input.value = Math.max(1, Math.min(100, val));
+    this.updateExtraSeatCost();
+  },
+
+  updateExtraSeatCost() {
+    const input = document.getElementById('extraSeatQty');
+    const costEl = document.getElementById('extraSeatCost');
+    if (!input || !costEl) return;
+    const qty = parseInt(input.value) || 1;
+    // Get price from the rendered data attribute or recalculate
+    const pricePerSeat = this._extraSeatPrice || 7;
+    costEl.textContent = `$${pricePerSeat * qty}/mo`;
+  },
+
+  buyExtraSeats() {
+    if (!Auth.isAdmin()) {
+      UI.toast('Only admins can purchase extra seats.', 'error');
+      return;
+    }
+    const input = document.getElementById('extraSeatQty');
+    const quantity = parseInt(input?.value) || 1;
+    const pricePerSeat = this._extraSeatPrice || 7;
+    const totalCost = pricePerSeat * quantity;
+
+    // Show custom confirmation modal
+    const msg = document.getElementById('confirmExtraSeatsMsg');
+    msg.innerHTML = `You are about to purchase <strong>${quantity} extra seat${quantity > 1 ? 's' : ''}</strong>.<br><br>This will add <strong>$${totalCost}/mo</strong> to your next invoice.`;
+    UI.openModal('confirmExtraSeatsModal');
+
+    // Wire up the confirm button (remove old listeners first)
+    const proceedBtn = document.getElementById('confirmExtraSeatsProceed');
+    const newBtn = proceedBtn.cloneNode(true);
+    proceedBtn.parentNode.replaceChild(newBtn, proceedBtn);
+
+    newBtn.addEventListener('click', async () => {
+      UI.closeModal('confirmExtraSeatsModal');
+      const btn = document.getElementById('buyExtraSeatsBtn');
+      try {
+        if (btn) { btn.disabled = true; btn.textContent = 'Processing...'; }
+        const data = await API.post('/billing?action=buy-extra-seats', { quantity });
+        UI.toast(data.message || `${quantity} extra seat(s) added!`, 'success');
+  
+        this.loadPlanBilling();
+      } catch (error) {
+        UI.toast(error.message || 'Failed to purchase extra seats.', 'error');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Buy Seats'; }
+      }
+    });
+  },
+
+  resetCertFilters() {
+    const ids = ['certFilterStatus', 'certFilterStockType', 'certFilterDateFrom', 'certFilterDateTo', 'certSearchInput'];
+    ids.forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+    this.loadCertificates();
   },
 
   /* ---- CERTIFICATES ---- */
@@ -1103,6 +1390,9 @@ const AdminApp = {
     UI.showLoader(container, 'Loading certificates...');
 
     const filterStatus = document.getElementById('certFilterStatus')?.value || '';
+    const filterStockType = document.getElementById('certFilterStockType')?.value || '';
+    const filterDateFrom = document.getElementById('certFilterDateFrom')?.value || '';
+    const filterDateTo = document.getElementById('certFilterDateTo')?.value || '';
     const searchTerm = document.getElementById('certSearchInput')?.value?.toLowerCase() || '';
 
     try {
@@ -1112,11 +1402,30 @@ const AdminApp = {
       const data = await API.get(url);
       let certs = data.certificates || [];
 
+      // Text search: name, cert #, stock type
       if (searchTerm) {
         certs = certs.filter(c =>
           (c.shareholder_name || '').toLowerCase().includes(searchTerm) ||
-          (c.certificate_number || '').toLowerCase().includes(searchTerm)
+          (c.certificate_number || '').toLowerCase().includes(searchTerm) ||
+          (c.stock_type || '').toLowerCase().includes(searchTerm) ||
+          (c.series || '').toLowerCase().includes(searchTerm)
         );
+      }
+
+      // Stock type dropdown filter
+      if (filterStockType) {
+        certs = certs.filter(c => (c.stock_type || '').toUpperCase() === filterStockType);
+      }
+
+      // Date range filter on issue_date
+      if (filterDateFrom) {
+        const from = new Date(filterDateFrom);
+        certs = certs.filter(c => c.issue_date && new Date(c.issue_date) >= from);
+      }
+      if (filterDateTo) {
+        const to = new Date(filterDateTo);
+        to.setHours(23, 59, 59, 999);
+        certs = certs.filter(c => c.issue_date && new Date(c.issue_date) <= to);
       }
 
       this.state.certificates = certs;
@@ -1518,6 +1827,87 @@ const AdminApp = {
     } finally {
       this.state.isSubmitting = false;
       if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Generate Affidavit PDF'; }
+    }
+  },
+
+  /* ---- SYSTEM SETTINGS ---- */
+  async loadSystemSettings() {
+    if (!this.state.selectedEntityId) {
+      const content = document.getElementById('systemSettingsContent');
+      if (content) {
+        content.querySelector('.settings-description')?.closest('.settings-card')?.classList.add('disabled');
+      }
+      return;
+    }
+    try {
+      const data = await API.get(`/entities?action=get&entityId=${this.state.selectedEntityId}`);
+      if (!data || !data.entity) return;
+      const entity = data.entity;
+      const lang = entity.default_language || 'en';
+      this._savedLang = lang;
+      const select = document.getElementById('settingsDefaultLanguage');
+      if (select) select.value = lang;
+      this.updateLangBadge(lang);
+
+    } catch (error) {
+      console.error('Failed to load system settings:', error);
+    }
+  },
+
+  _savedLang: 'en', // tracks the last saved language
+
+  updateLangBadge(langCode) {
+    const langMap = {
+      'en': { label: 'EN', name: 'English' },
+      'es': { label: 'ES', name: 'Español' },
+      'fr': { label: 'FR', name: 'Français' },
+      'de': { label: 'DE', name: 'Deutsch' },
+      'zh': { label: '中文', name: '中文 (Mandarin)' },
+      'ru': { label: 'RU', name: 'Русский (Russian)' }
+    };
+    const info = langMap[langCode] || langMap['en'];
+    const badge = document.getElementById('settingsLangBadge');
+    const name = document.getElementById('settingsLangName');
+    if (badge) badge.textContent = info.label;
+    if (name) name.textContent = info.name;
+  },
+
+  onLanguageSelectChange() {
+
+  },
+
+  cancelLanguageChange() {
+    const select = document.getElementById('settingsDefaultLanguage');
+    if (select) select.value = this._savedLang;
+  },
+
+  async saveDefaultLanguage() {
+    const select = document.getElementById('settingsDefaultLanguage');
+    if (!select) return;
+    const lang = select.value;
+
+    if (!this.state.selectedEntityId) {
+      UI.toast('Please select an entity first', 'warning');
+      return;
+    }
+
+    try {
+      await API.put('/entities?action=update', {
+        entityId: this.state.selectedEntityId,
+        default_language: lang
+      });
+      this._savedLang = lang;
+      this.updateLangBadge(lang);
+
+      // Apply the language immediately across the application
+      localStorage.setItem('aegisiq_lang', lang);
+      if (window.i18n && window.i18n.loadLanguage) {
+        await window.i18n.loadLanguage(lang);
+      }
+
+      UI.toast('Default language updated to ' + select.options[select.selectedIndex].text, 'success');
+    } catch (error) {
+      UI.toast(error.message || 'Failed to update default language', 'error');
     }
   }
 };

@@ -82,24 +82,6 @@ async function initDb() {
         `);
         console.log('✅ Entities table ready');
 
-        // Add billing columns to entities (migration for existing DBs)
-        const billingCols = [
-            { col: 'stripe_customer_id', type: 'VARCHAR(255)' },
-            { col: 'stripe_subscription_id', type: 'VARCHAR(255)' },
-            { col: 'subscription_status', type: "VARCHAR(50) DEFAULT 'none'" },
-            { col: 'subscription_plan', type: 'VARCHAR(50)' },
-            { col: 'subscription_current_period_end', type: 'TIMESTAMP' },
-        ];
-        for (const bc of billingCols) {
-            await query(`
-                DO $$ BEGIN
-                    ALTER TABLE entities ADD COLUMN ${bc.col} ${bc.type};
-                EXCEPTION WHEN duplicate_column THEN NULL;
-                END $$;
-            `);
-        }
-        console.log('✅ Entity billing columns ensured');
-
         // Users table
         await query(`
             CREATE TABLE IF NOT EXISTS users (
