@@ -438,9 +438,157 @@ await query(`
     }
 }
 
-// Initialize on module load
-if (process.env.NODE_ENV !== 'test') {
-    initDb().catch(console.error);
+// Initialize lookup tables for countries, states, cities
+async function initLookupTables() {
+    try {
+        await query(`
+            CREATE TABLE IF NOT EXISTS lookup_countries (
+                id SERIAL PRIMARY KEY,
+                name VARCHAR(100) NOT NULL UNIQUE,
+                iso_code VARCHAR(3),
+                is_active BOOLEAN DEFAULT TRUE
+            );
+        `);
+
+        await query(`
+            CREATE TABLE IF NOT EXISTS lookup_states (
+                id SERIAL PRIMARY KEY,
+                country_id INTEGER REFERENCES lookup_countries(id) ON DELETE CASCADE,
+                name VARCHAR(100) NOT NULL,
+                state_code VARCHAR(10),
+                is_active BOOLEAN DEFAULT TRUE,
+                UNIQUE(country_id, name)
+            );
+        `);
+
+        await query(`
+            CREATE TABLE IF NOT EXISTS lookup_cities (
+                id SERIAL PRIMARY KEY,
+                state_id INTEGER REFERENCES lookup_states(id) ON DELETE CASCADE,
+                name VARCHAR(100) NOT NULL,
+                is_active BOOLEAN DEFAULT TRUE,
+                UNIQUE(state_id, name)
+            );
+        `);
+
+        // Seed countries if empty
+        const countryCount = await query('SELECT COUNT(*) FROM lookup_countries');
+        if (parseInt(countryCount.rows[0].count) === 0) {
+            const countries = [
+                ['United States', 'US'], ['Canada', 'CA'], ['United Kingdom', 'GB'],
+                ['Germany', 'DE'], ['France', 'FR'], ['Australia', 'AU'],
+                ['India', 'IN'], ['China', 'CN'], ['Japan', 'JP'], ['Brazil', 'BR'],
+                ['Mexico', 'MX'], ['Italy', 'IT'], ['Spain', 'ES'], ['Netherlands', 'NL'],
+                ['Switzerland', 'CH'], ['Singapore', 'SG'], ['United Arab Emirates', 'AE'],
+                ['Saudi Arabia', 'SA'], ['South Korea', 'KR'], ['Pakistan', 'PK'],
+                ['Bangladesh', 'BD'], ['Russia', 'RU'], ['South Africa', 'ZA'],
+                ['Nigeria', 'NG'], ['Egypt', 'EG'], ['Turkey', 'TR'], ['Indonesia', 'ID'],
+                ['Malaysia', 'MY'], ['Thailand', 'TH'], ['Philippines', 'PH'],
+                ['Vietnam', 'VN'], ['Israel', 'IL'], ['Ireland', 'IE'], ['Sweden', 'SE'],
+                ['Norway', 'NO'], ['Denmark', 'DK'], ['Finland', 'FI'], ['Poland', 'PL'],
+                ['Belgium', 'BE'], ['Austria', 'AT'], ['New Zealand', 'NZ'],
+                ['Portugal', 'PT'], ['Greece', 'GR'], ['Czech Republic', 'CZ'],
+                ['Romania', 'RO'], ['Argentina', 'AR'], ['Colombia', 'CO'], ['Chile', 'CL'],
+                ['Peru', 'PE'], ['Kenya', 'KE']
+            ];
+            for (const [name, iso] of countries) {
+                await query('INSERT INTO lookup_countries (name, iso_code) VALUES ($1, $2) ON CONFLICT DO NOTHING', [name, iso]);
+            }
+
+            // Seed US states
+            const usRes = await query("SELECT id FROM lookup_countries WHERE iso_code = 'US'");
+            if (usRes.rows.length > 0) {
+                const usId = usRes.rows[0].id;
+                const usStates = [
+                    ['Alabama','AL'],['Alaska','AK'],['Arizona','AZ'],['Arkansas','AR'],['California','CA'],
+                    ['Colorado','CO'],['Connecticut','CT'],['Delaware','DE'],['Florida','FL'],['Georgia','GA'],
+                    ['Hawaii','HI'],['Idaho','ID'],['Illinois','IL'],['Indiana','IN'],['Iowa','IA'],
+                    ['Kansas','KS'],['Kentucky','KY'],['Louisiana','LA'],['Maine','ME'],['Maryland','MD'],
+                    ['Massachusetts','MA'],['Michigan','MI'],['Minnesota','MN'],['Mississippi','MS'],['Missouri','MO'],
+                    ['Montana','MT'],['Nebraska','NE'],['Nevada','NV'],['New Hampshire','NH'],['New Jersey','NJ'],
+                    ['New Mexico','NM'],['New York','NY'],['North Carolina','NC'],['North Dakota','ND'],['Ohio','OH'],
+                    ['Oklahoma','OK'],['Oregon','OR'],['Pennsylvania','PA'],['Rhode Island','RI'],['South Carolina','SC'],
+                    ['South Dakota','SD'],['Tennessee','TN'],['Texas','TX'],['Utah','UT'],['Vermont','VT'],
+                    ['Virginia','VA'],['Washington','WA'],['West Virginia','WV'],['Wisconsin','WI'],['Wyoming','WY'],
+                    ['District of Columbia','DC']
+                ];
+                for (const [name, code] of usStates) {
+                    await query('INSERT INTO lookup_states (country_id, name, state_code) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [usId, name, code]);
+                }
+
+                // Seed major US cities
+                const majorCities = {
+                    'California': ['Los Angeles','San Francisco','San Diego','San Jose','Sacramento','Fresno','Oakland'],
+                    'New York': ['New York City','Buffalo','Rochester','Albany','Syracuse'],
+                    'Texas': ['Houston','Dallas','Austin','San Antonio','Fort Worth','El Paso'],
+                    'Florida': ['Miami','Orlando','Tampa','Jacksonville','Fort Lauderdale'],
+                    'Illinois': ['Chicago','Springfield','Aurora','Naperville'],
+                    'Pennsylvania': ['Philadelphia','Pittsburgh','Allentown','Harrisburg'],
+                    'Ohio': ['Columbus','Cleveland','Cincinnati','Toledo'],
+                    'Georgia': ['Atlanta','Savannah','Augusta','Athens'],
+                    'Massachusetts': ['Boston','Cambridge','Worcester','Springfield'],
+                    'Washington': ['Seattle','Tacoma','Spokane','Bellevue'],
+                    'Colorado': ['Denver','Colorado Springs','Aurora','Boulder'],
+                    'Arizona': ['Phoenix','Tucson','Mesa','Scottsdale'],
+                    'Nevada': ['Las Vegas','Reno','Henderson'],
+                    'New Jersey': ['Newark','Jersey City','Trenton','Princeton'],
+                    'Virginia': ['Virginia Beach','Richmond','Norfolk','Arlington'],
+                    'North Carolina': ['Charlotte','Raleigh','Durham','Greensboro'],
+                    'Michigan': ['Detroit','Grand Rapids','Ann Arbor','Lansing'],
+                    'Tennessee': ['Nashville','Memphis','Knoxville','Chattanooga'],
+                    'Maryland': ['Baltimore','Annapolis','Rockville','Frederick'],
+                    'Minnesota': ['Minneapolis','Saint Paul','Rochester','Duluth'],
+                    'District of Columbia': ['Washington']
+                };
+                for (const [stateName, cities] of Object.entries(majorCities)) {
+                    const stateRes = await query('SELECT id FROM lookup_states WHERE country_id = $1 AND name = $2', [usId, stateName]);
+                    if (stateRes.rows.length > 0) {
+                        for (const city of cities) {
+                            await query('INSERT INTO lookup_cities (state_id, name) VALUES ($1, $2) ON CONFLICT DO NOTHING', [stateRes.rows[0].id, city]);
+                        }
+                    }
+                }
+            }
+
+            // Seed Canadian provinces
+            const caRes = await query("SELECT id FROM lookup_countries WHERE iso_code = 'CA'");
+            if (caRes.rows.length > 0) {
+                const caId = caRes.rows[0].id;
+                const caProvinces = [
+                    ['Alberta','AB'],['British Columbia','BC'],['Manitoba','MB'],['New Brunswick','NB'],
+                    ['Newfoundland and Labrador','NL'],['Nova Scotia','NS'],['Ontario','ON'],
+                    ['Prince Edward Island','PE'],['Quebec','QC'],['Saskatchewan','SK']
+                ];
+                for (const [name, code] of caProvinces) {
+                    await query('INSERT INTO lookup_states (country_id, name, state_code) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [caId, name, code]);
+                }
+            }
+
+            // Seed Pakistan provinces
+            const pkRes = await query("SELECT id FROM lookup_countries WHERE iso_code = 'PK'");
+            if (pkRes.rows.length > 0) {
+                const pkId = pkRes.rows[0].id;
+                const pkProvinces = [
+                    ['Punjab','PB'],['Sindh','SD'],['Khyber Pakhtunkhwa','KP'],['Balochistan','BA'],
+                    ['Islamabad Capital Territory','ICT'],['Azad Jammu & Kashmir','AJK'],['Gilgit-Baltistan','GB']
+                ];
+                for (const [name, code] of pkProvinces) {
+                    await query('INSERT INTO lookup_states (country_id, name, state_code) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [pkId, name, code]);
+                }
+            }
+
+            console.log('✅ Lookup tables seeded');
+        }
+
+        console.log('✅ Lookup tables ready');
+    } catch (err) {
+        console.error('❌ Lookup table initialization failed:', err);
+    }
 }
 
-module.exports = { query, initDb };
+// Initialize on module load
+if (process.env.NODE_ENV !== 'test') {
+    initDb().then(() => initLookupTables()).catch(console.error);
+}
+
+module.exports = { query, initDb, initLookupTables };
