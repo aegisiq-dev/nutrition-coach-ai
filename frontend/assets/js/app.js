@@ -1085,11 +1085,11 @@ function editShareholder(id) {
   }
 }
 
-function openCreateShareholderModal() {
-  openShareholderModal(null);
+async function openCreateShareholderModal() {
+  await openShareholderModal(null);
 }
 
-function openShareholderModal(shareholder = null) {
+async function openShareholderModal(shareholder = null) {
   const modal = document.getElementById('shareholderModal');
   const title = document.getElementById('modalTitle');
   const form = document.getElementById('shareholderForm');
@@ -1107,14 +1107,15 @@ function openShareholderModal(shareholder = null) {
     document.getElementById('formEmail').value = shareholder.email || '';
     document.getElementById('formPhone').value = shareholder.phone || '';
     document.getElementById('formAddress').value = shareholder.address || '';
-    document.getElementById('formCity').value = shareholder.city || '';
-    document.getElementById('formState').value = shareholder.state || '';
     document.getElementById('formZipCode').value = shareholder.zip_code || '';
-    document.getElementById('formCountry').value = shareholder.country || '';
     document.getElementById('formShareholderType').value = shareholder.shareholder_type || 'INDIVIDUAL';
     document.getElementById('formTaxId').value = shareholder.tax_id || '';
+    await LocationDropdowns.initDropdownSet('formCountry', 'formState', 'formCity', {
+      country: shareholder.country, state: shareholder.state, city: shareholder.city
+    });
   } else {
     title.textContent = 'Add Shareholder';
+    await LocationDropdowns.initDropdownSet('formCountry', 'formState', 'formCity', null);
   }
   
   modal.classList.remove('hidden');
@@ -2097,3 +2098,98 @@ async function deleteTransactionDocument(documentId, filePath) {
     return false;
   }
 }
+
+/* =====================================================
+   LOCATION DROPDOWNS — cascading country → state → city
+===================================================== */
+const LocationDropdowns = {
+  _cache: { countries: null, states: {}, cities: {} },
+
+  async fetchCountries() {
+    if (this._cache.countries) return this._cache.countries;
+    try {
+      const res = await fetch(`${API_BASE_URL}/locations?action=countries`);
+      const data = await res.json();
+      this._cache.countries = data;
+      return data;
+    } catch (e) { console.error('Failed to load countries', e); return []; }
+  },
+
+  async fetchStates(countryId) {
+    if (this._cache.states[countryId]) return this._cache.states[countryId];
+    try {
+      const res = await fetch(`${API_BASE_URL}/locations?action=states&country_id=${countryId}`);
+      const data = await res.json();
+      this._cache.states[countryId] = data;
+      return data;
+    } catch (e) { console.error('Failed to load states', e); return []; }
+  },
+
+  async fetchCities(stateId) {
+    if (this._cache.cities[stateId]) return this._cache.cities[stateId];
+    try {
+      const res = await fetch(`${API_BASE_URL}/locations?action=cities&state_id=${stateId}`);
+      const data = await res.json();
+      this._cache.cities[stateId] = data;
+      return data;
+    } catch (e) { console.error('Failed to load cities', e); return []; }
+  },
+
+  populateSelect(selectEl, items, valueProp, labelProp, placeholder, selectedValue) {
+    selectEl.innerHTML = `<option value="">${placeholder}</option>`;
+    items.forEach(item => {
+      const opt = document.createElement('option');
+      opt.value = item[valueProp];
+      opt.textContent = item[labelProp];
+      if (selectedValue && item[valueProp].toString() === selectedValue.toString()) opt.selected = true;
+      selectEl.appendChild(opt);
+    });
+  },
+
+  async initDropdownSet(countryId, stateId, cityId, preselect) {
+    const countryEl = document.getElementById(countryId);
+    const stateEl = document.getElementById(stateId);
+    const cityEl = document.getElementById(cityId);
+    if (!countryEl || !stateEl || !cityEl) return;
+
+    const countries = await this.fetchCountries();
+    this.populateSelect(countryEl, countries, 'name', 'name', 'Select Country', preselect?.country);
+
+    countryEl.onchange = async () => {
+      const selected = countries.find(c => c.name === countryEl.value);
+      stateEl.innerHTML = '<option value="">Select State</option>';
+      cityEl.innerHTML = '<option value="">Select City</option>';
+      if (selected) {
+        const states = await this.fetchStates(selected.id);
+        this.populateSelect(stateEl, states, 'name', 'name', 'Select State', null);
+      }
+    };
+
+    stateEl.onchange = async () => {
+      const selectedCountry = countries.find(c => c.name === countryEl.value);
+      if (!selectedCountry) return;
+      const states = await this.fetchStates(selectedCountry.id);
+      const selectedState = states.find(s => s.name === stateEl.value);
+      cityEl.innerHTML = '<option value="">Select City</option>';
+      if (selectedState) {
+        const cities = await this.fetchCities(selectedState.id);
+        this.populateSelect(cityEl, cities, 'name', 'name', 'Select City', null);
+      }
+    };
+
+    if (preselect?.country) {
+      const selectedCountry = countries.find(c => c.name === preselect.country);
+      if (selectedCountry) {
+        const states = await this.fetchStates(selectedCountry.id);
+        this.populateSelect(stateEl, states, 'name', 'name', 'Select State', preselect?.state);
+        if (preselect?.state) {
+          const selectedState = states.find(s => s.name === preselect.state);
+          if (selectedState) {
+            const cities = await this.fetchCities(selectedState.id);
+            this.populateSelect(cityEl, cities, 'name', 'name', 'Select City', preselect?.city);
+          }
+        }
+      }
+    }
+  }
+};

@@ -362,17 +362,18 @@ const AdminApp = {
     container.innerHTML = html;
   },
 
-  openCreateShareholderModal() {
+  async openCreateShareholderModal() {
     if (!this.state.selectedEntityId) { UI.toast('Please select an entity first', 'warning'); return; }
     document.getElementById('shareholderModalTitle').textContent = 'Add Shareholder';
     document.getElementById('shareholderForm').reset();
     document.getElementById('shareholderId').value = '';
     document.getElementById('shareholderActive').checked = true;
     this.state.isSubmitting = false;
+    await LocationDropdowns.initDropdownSet('shareholderCountry', 'shareholderState', 'shareholderCity', null);
     UI.openModal('shareholderModal');
   },
 
-  editShareholder(id) {
+  async editShareholder(id) {
     const sh = this.state.shareholders.find(s => s.id === id);
     if (!sh) return;
     document.getElementById('shareholderModalTitle').textContent = 'Edit Shareholder';
@@ -382,13 +383,13 @@ const AdminApp = {
     document.getElementById('shareholderEmail').value = sh.email || '';
     document.getElementById('shareholderPhone').value = sh.phone || '';
     document.getElementById('shareholderAddress').value = sh.address || '';
-    document.getElementById('shareholderCity').value = sh.city || '';
-    document.getElementById('shareholderState').value = sh.state || '';
     document.getElementById('shareholderZipCode').value = sh.zip_code || '';
-    document.getElementById('shareholderCountry').value = sh.country || 'US';
     document.getElementById('shareholderType').value = sh.shareholder_type || 'INDIVIDUAL';
     document.getElementById('shareholderTaxId').value = sh.tax_id || '';
     document.getElementById('shareholderActive').checked = sh.is_active;
+    await LocationDropdowns.initDropdownSet('shareholderCountry', 'shareholderState', 'shareholderCity', {
+      country: sh.country, state: sh.state, city: sh.city
+    });
     this.state.isSubmitting = false;
     UI.openModal('shareholderModal');
   },
@@ -878,17 +879,17 @@ const AdminApp = {
     container.innerHTML = html;
   },
 
-  openCreateEntityModal() {
+  async openCreateEntityModal() {
     document.getElementById('entityModalTitle').textContent = 'Add Entity';
     document.getElementById('entityForm').reset();
     document.getElementById('entityId').value = '';
     document.getElementById('entityActive').checked = true;
-    document.getElementById('entityCountry').value = 'US';
+    await LocationDropdowns.initDropdownSet('entityCountry', 'entityState', 'entityCity', null);
     this.state.isSubmitting = false;
     UI.openModal('entityModal');
   },
 
-  editEntity(id) {
+  async editEntity(id) {
     const entity = this.state.entities.find(e => e.id === id);
     if (!entity) return;
     document.getElementById('entityModalTitle').textContent = 'Edit Entity';
@@ -898,12 +899,12 @@ const AdminApp = {
     document.getElementById('entityEmail').value = entity.email || '';
     document.getElementById('entityPhone').value = entity.phone || '';
     document.getElementById('entityAddress').value = entity.address || '';
-    document.getElementById('entityCity').value = entity.city || '';
-    document.getElementById('entityState').value = entity.state || '';
     document.getElementById('entityZipCode').value = entity.zip_code || '';
-    document.getElementById('entityCountry').value = entity.country || 'US';
     document.getElementById('entityTaxId').value = entity.tax_id || '';
     document.getElementById('entityActive').checked = entity.is_active;
+    await LocationDropdowns.initDropdownSet('entityCountry', 'entityState', 'entityCity', {
+      country: entity.country, state: entity.state, city: entity.city
+    });
     this.state.isSubmitting = false;
     UI.openModal('entityModal');
   },
@@ -1908,6 +1909,105 @@ const AdminApp = {
       UI.toast('Default language updated to ' + select.options[select.selectedIndex].text, 'success');
     } catch (error) {
       UI.toast(error.message || 'Failed to update default language', 'error');
+    }
+  }
+};
+
+/* =====================================================
+   LOCATION DROPDOWNS — cascading country → state → city
+===================================================== */
+const LocationDropdowns = {
+  _cache: { countries: null, states: {}, cities: {} },
+
+  async fetchCountries() {
+    if (this._cache.countries) return this._cache.countries;
+    try {
+      const res = await fetch(`${CONFIG.API_BASE_URL}/locations?action=countries`);
+      const data = await res.json();
+      this._cache.countries = data;
+      return data;
+    } catch (e) { console.error('Failed to load countries', e); return []; }
+  },
+
+  async fetchStates(countryId) {
+    if (this._cache.states[countryId]) return this._cache.states[countryId];
+    try {
+      const res = await fetch(`${CONFIG.API_BASE_URL}/locations?action=states&country_id=${countryId}`);
+      const data = await res.json();
+      this._cache.states[countryId] = data;
+      return data;
+    } catch (e) { console.error('Failed to load states', e); return []; }
+  },
+
+  async fetchCities(stateId) {
+    if (this._cache.cities[stateId]) return this._cache.cities[stateId];
+    try {
+      const res = await fetch(`${CONFIG.API_BASE_URL}/locations?action=cities&state_id=${stateId}`);
+      const data = await res.json();
+      this._cache.cities[stateId] = data;
+      return data;
+    } catch (e) { console.error('Failed to load cities', e); return []; }
+  },
+
+  populateSelect(selectEl, items, valueProp, labelProp, placeholder, selectedValue) {
+    selectEl.innerHTML = `<option value="">${placeholder}</option>`;
+    items.forEach(item => {
+      const opt = document.createElement('option');
+      opt.value = item[valueProp];
+      opt.textContent = item[labelProp];
+      if (selectedValue && item[valueProp].toString() === selectedValue.toString()) opt.selected = true;
+      selectEl.appendChild(opt);
+    });
+  },
+
+  async initDropdownSet(countryId, stateId, cityId, preselect) {
+    const countryEl = document.getElementById(countryId);
+    const stateEl = document.getElementById(stateId);
+    const cityEl = document.getElementById(cityId);
+    if (!countryEl || !stateEl || !cityEl) return;
+
+    const countries = await this.fetchCountries();
+    this.populateSelect(countryEl, countries, 'name', 'name', 'Select Country', preselect?.country);
+
+    // Country change → load states
+    countryEl.onchange = async () => {
+      const selected = countries.find(c => c.name === countryEl.value);
+      stateEl.innerHTML = '<option value="">Select State</option>';
+      cityEl.innerHTML = '<option value="">Select City</option>';
+      if (selected) {
+        const states = await this.fetchStates(selected.id);
+        this.populateSelect(stateEl, states, 'name', 'name', 'Select State', null);
+      }
+    };
+
+    // State change → load cities
+    stateEl.onchange = async () => {
+      const selectedCountry = countries.find(c => c.name === countryEl.value);
+      if (!selectedCountry) return;
+      const states = await this.fetchStates(selectedCountry.id);
+      const selectedState = states.find(s => s.name === stateEl.value);
+      cityEl.innerHTML = '<option value="">Select City</option>';
+      if (selectedState) {
+        const cities = await this.fetchCities(selectedState.id);
+        this.populateSelect(cityEl, cities, 'name', 'name', 'Select City', null);
+      }
+    };
+
+    // Pre-select state and city if editing
+    if (preselect?.country) {
+      const selectedCountry = countries.find(c => c.name === preselect.country);
+      if (selectedCountry) {
+        const states = await this.fetchStates(selectedCountry.id);
+        this.populateSelect(stateEl, states, 'name', 'name', 'Select State', preselect?.state);
+
+        if (preselect?.state) {
+          const selectedState = states.find(s => s.name === preselect.state);
+          if (selectedState) {
+            const cities = await this.fetchCities(selectedState.id);
+            this.populateSelect(cityEl, cities, 'name', 'name', 'Select City', preselect?.city);
+          }
+        }
+      }
     }
   }
 };
