@@ -137,10 +137,11 @@ async function handleListEntities(event, params) {
 
   try {
     let q = `
-      SELECT id, name, legal_name, tax_id, is_active,
-             address, city, state, country, zip_code,
-             phone, email, default_language, created_at, updated_at
-      FROM entities
+      SELECT e.id, e.name, e.legal_name, e.tax_id, e.is_active,
+             e.address, e.city, e.state, e.country, c.name as country_name, e.zip_code,
+             e.phone, e.email, e.default_language, e.created_at, e.updated_at
+      FROM entities e
+      LEFT JOIN countries c ON c.iso2 = e.country
       WHERE 1=1
     `;
     const qParams = [];
@@ -187,11 +188,12 @@ async function handleGetEntity(event, params) {
   try {
     const result = await query(
       `
-      SELECT id, name, legal_name, tax_id, is_active,
-             address, city, state, country, zip_code,
-             phone, email, default_language, created_at, updated_at
-      FROM entities
-      WHERE id = $1
+      SELECT e.id, e.name, e.legal_name, e.tax_id, e.is_active,
+             e.address, e.city, e.state, e.country, c.name as country_name, e.zip_code,
+             e.phone, e.email, e.default_language, e.created_at, e.updated_at
+      FROM entities e
+      LEFT JOIN countries c ON c.iso2 = e.country
+      WHERE e.id = $1
       `,
       [entityId]
     );

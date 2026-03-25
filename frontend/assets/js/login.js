@@ -39,11 +39,11 @@ document.addEventListener('DOMContentLoaded', function() {
    
 
   // Clear stale session
-
+  sessionStorage.removeItem('auth_token');
+  sessionStorage.removeItem('user');
   localStorage.removeItem('auth_token');
   localStorage.removeItem('user');
-  sessionStorage.clear();
-
+						 
   const logoutMessage = sessionStorage.getItem('logout_message');
   if (logoutMessage) {
     sessionStorage.removeItem('logout_message');
@@ -163,8 +163,9 @@ document.addEventListener('DOMContentLoaded', function() {
       const data = await response.json();
 
       if (data.success) {
-        localStorage.setItem('auth_token', data.token);
-        localStorage.setItem('user', JSON.stringify(data.user));
+        // Use sessionStorage for auth tokens — cleared on tab close (XSS-safer)
+        sessionStorage.setItem('auth_token', data.token);
+        sessionStorage.setItem('user', JSON.stringify(data.user));
         window.location.href = 'app.html';
       } else {
         showError(loginError, data.error || 'Invalid email or password');

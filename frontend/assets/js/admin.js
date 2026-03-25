@@ -20,17 +20,17 @@ const CONFIG = {
    AUTH
 ===================================================== */
 const Auth = {
-  getToken() { return localStorage.getItem(CONFIG.storage.authToken); },
+  getToken() { return sessionStorage.getItem(CONFIG.storage.authToken); },
   getUser() {
-    try { return JSON.parse(localStorage.getItem(CONFIG.storage.user)); }
+    try { return JSON.parse(sessionStorage.getItem(CONFIG.storage.user)); }
     catch { return null; }
   },
   isAuthenticated() { return !!this.getToken() && !!this.getUser(); },
   isSuperAdmin() { const u = this.getUser(); return u?.role === CONFIG.roles.SUPER_ADMIN; },
   isAdmin() { const u = this.getUser(); return u?.role === CONFIG.roles.SUPER_ADMIN || u?.role === CONFIG.roles.ENTITY_ADMIN; },
   logout() {
-    localStorage.removeItem(CONFIG.storage.authToken);
-    localStorage.removeItem(CONFIG.storage.user);
+    sessionStorage.removeItem(CONFIG.storage.authToken);
+    sessionStorage.removeItem(CONFIG.storage.user);
     window.location.href = CONFIG.routes.login;
   },
   requireAdmin() {
@@ -1848,7 +1848,7 @@ const AdminApp = {
       const select = document.getElementById('settingsDefaultLanguage');
       if (select) select.value = lang;
       this.updateLangBadge(lang);
-
+      // Buttons always visible, no hide logic
     } catch (error) {
       console.error('Failed to load system settings:', error);
     }
@@ -1873,7 +1873,7 @@ const AdminApp = {
   },
 
   onLanguageSelectChange() {
-
+    // No hide/show logic — buttons always visible
   },
 
   cancelLanguageChange() {
@@ -1898,6 +1898,7 @@ const AdminApp = {
       });
       this._savedLang = lang;
       this.updateLangBadge(lang);
+
 
       // Apply the language immediately across the application
       localStorage.setItem('aegisiq_lang', lang);

@@ -7,8 +7,8 @@ document.addEventListener('DOMContentLoaded', function() {
   const isDev = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
   const API_BASE_URL = isDev ? 'http://localhost:8888/api' : '/.netlify/functions';
 
-  function getToken() { return localStorage.getItem('auth_token'); }
-  function getUser() { try { return JSON.parse(localStorage.getItem('user')); } catch { return null; } }
+  function getToken() { return sessionStorage.getItem('auth_token'); }
+  function getUser() { try { return JSON.parse(sessionStorage.getItem('user')); } catch { return null; } }
 
   // Pricing Toggle
   const pricingToggle = document.getElementById('pricingToggle');

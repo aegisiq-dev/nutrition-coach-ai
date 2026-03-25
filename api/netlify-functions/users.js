@@ -7,6 +7,9 @@ const { query } = require('./utils/db');
 const { authMiddleware, requireRole, enforceEntityScope } = require('./middleware/auth');
 const { logAudit, getClientIp } = require('./utils/auditLog');
 const { checkSeatLimit } = require('./utils/subscription');
+const { validatePassword } = require('./middleware/passwordPolicy');
+
+const BCRYPT_ROUNDS = 12;
 
 function json(statusCode, body, extraHeaders = {}) {
   return {
@@ -157,7 +160,13 @@ async function handleCreateUser(event) {
       return json(409, { success: false, error: 'User already exists' }, headers);
     }
 
-    const hashed = await bcrypt.hash(password, 10);
+    // Validate password complexity
+    const pwCheck = validatePassword(password);
+    if (!pwCheck.valid) {
+      return json(400, { success: false, error: pwCheck.errors.join('. '), error_code: 'ERR_WEAK_PASSWORD' }, headers);
+    }
+
+    const hashed = await bcrypt.hash(password, BCRYPT_ROUNDS);
 
     const result = await query(`
       INSERT INTO users (entity_id, email, password_hash, full_name, role, is_active, created_by)
@@ -218,9 +227,13 @@ async function handleUpdateUser(event) {
 
     // Hash password if provided
     if (password) {
+      const pwCheck = validatePassword(password);
+      if (!pwCheck.valid) {
+        return json(400, { success: false, error: pwCheck.errors.join('. '), error_code: 'ERR_WEAK_PASSWORD' }, headers);
+      }
       i++;
       sets.push(`password_hash = $${i}`);
-      paramsArr.push(await bcrypt.hash(password, 10));
+      paramsArr.push(await bcrypt.hash(password, BCRYPT_ROUNDS));
     }
 
     if (!sets.length) {

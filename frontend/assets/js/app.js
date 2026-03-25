@@ -43,13 +43,89 @@ const state = {
   }
 };
 
-/* ================= AUTH HELPERS ================= */
+/* ================= GEOGRAPHY LOOKUP HELPERS ================= */
+let _countriesCache = null;
+
+async function loadLookupCountries() {
+  if (_countriesCache) return _countriesCache;
+  try {
+    const data = await apiCall('/lookups?action=countries');
+    _countriesCache = (data && data.countries) || [];
+    return _countriesCache;
+  } catch (e) { console.error('Failed to load countries:', e); return []; }
+}
+
+async function populateFormCountrySelect(selectId, selectedIso2) {
+  const sel = document.getElementById(selectId);
+  if (!sel) return;
+  const countries = await loadLookupCountries();
+  sel.innerHTML = '<option value="">Select Country</option>';
+  countries.forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c.iso2.trim();
+    opt.textContent = c.name;
+    if (selectedIso2 && c.iso2.trim() === selectedIso2.trim()) opt.selected = true;
+    sel.appendChild(opt);
+  });
+}
+
+async function populateFormSubdivisionSelect(selectId, countryCode, selectedName) {
+  const sel = document.getElementById(selectId);
+  if (!sel) return;
+  sel.innerHTML = '<option value="">Select State</option>';
+  if (!countryCode) return;
+  try {
+    const data = await apiCall(`/lookups?action=subdivisions&country_code=${encodeURIComponent(countryCode)}`);
+    const subdivisions = (data && data.subdivisions) || [];
+    subdivisions.forEach(s => {
+      const opt = document.createElement('option');
+      opt.value = s.name;
+      opt.dataset.id = s.id;
+      opt.textContent = s.name;
+      if (selectedName && s.name === selectedName) opt.selected = true;
+      sel.appendChild(opt);
+    });
+  } catch (e) { console.error('Failed to load subdivisions:', e); }
+}
+
+async function populateFormCitySelect(selectId, subdivisionId, selectedName) {
+  const sel = document.getElementById(selectId);
+  if (!sel) return;
+  sel.innerHTML = '<option value="">Select City</option>';
+  if (!subdivisionId) return;
+  try {
+    const data = await apiCall(`/lookups?action=cities&subdivision_id=${encodeURIComponent(subdivisionId)}`);
+    const cities = (data && data.cities) || [];
+    cities.forEach(c => {
+      const opt = document.createElement('option');
+      opt.value = c.name;
+      opt.textContent = c.name;
+      if (selectedName && c.name === selectedName) opt.selected = true;
+      sel.appendChild(opt);
+    });
+  } catch (e) { console.error('Failed to load cities:', e); }
+}
+
+async function onFormCountryChange() {
+  const countryCode = document.getElementById('formCountry').value;
+  await populateFormSubdivisionSelect('formState', countryCode, null);
+  document.getElementById('formCity').innerHTML = '<option value="">Select City</option>';
+}
+
+async function onFormSubdivisionChange() {
+  const stateSel = document.getElementById('formState');
+  const selectedOpt = stateSel?.options[stateSel.selectedIndex];
+  const subId = selectedOpt?.dataset?.id;
+  await populateFormCitySelect('formCity', subId, null);
+}
+
+
 function getAuthToken() {
-  return localStorage.getItem('auth_token');
+  return sessionStorage.getItem('auth_token');
 }
 
 function getCurrentUser() {
-  const userStr = localStorage.getItem('user');
+  const userStr = sessionStorage.getItem('user');
   if (!userStr) return null;
   try {
     return JSON.parse(userStr);
@@ -83,9 +159,9 @@ function logout() {
   if (typeof Session !== 'undefined') {
     Session.logout();
   } else {
-    localStorage.removeItem('auth_token');
-    localStorage.removeItem('user');
-    sessionStorage.clear();
+    sessionStorage.removeItem('auth_token');
+    sessionStorage.removeItem('user');
+
     window.location.href = 'login.html';
   }
 }
@@ -107,9 +183,6 @@ async function apiCall(path, options = {}) {
     });
 
     clearTimeout(timeoutId);
-			 
-				
-   
 
     if (res.status === 401) {
       logout();
@@ -128,7 +201,7 @@ async function apiCall(path, options = {}) {
     }
     throw error;
   }
-			  
+
 }
 
 /* ================= INITIALIZATION ================= */
@@ -322,7 +395,7 @@ async function loadEntityInfo() {
       
       const entityAddress = document.getElementById('entityAddress');
       if (entityAddress) {
-        const addressParts = [entity.address, entity.city, entity.state, entity.zip_code, entity.country].filter(Boolean);
+        const addressParts = [entity.address, entity.city, entity.state, entity.zip_code, entity.country_name || entity.country].filter(Boolean);
         entityAddress.textContent = addressParts.join(', ') || 'N/A';
       }
       
@@ -577,7 +650,7 @@ function renderGridHeader() {
 }
 
 function renderShareholderRow(sh, idx, isExpanded) {
-  const address = [sh.address, sh.city, sh.state, sh.zip_code].filter(Boolean).join(', ');
+  const address = [sh.address, sh.city, sh.state, sh.zip_code, sh.country_name || sh.country].filter(Boolean).join(', ');
   const pct = state.grandTotal > 0 ? ((sh.total_shares / state.grandTotal) * 100).toFixed(2) : '0.00';
   const expandedClass = isExpanded ? 'expanded' : '';
   const rowClass = idx % 2 === 0 ? 'row-even' : 'row-odd';
@@ -660,7 +733,7 @@ function renderDetailPanel(sh) {
   const allBookEntries = getBookEntriesForShareholder(sh.shareholder_id);
   
   // Build shareholder details
-  const fullAddress = [sh.address, sh.city, sh.state, sh.zip_code, sh.country].filter(Boolean).join(', ') || 'N/A';
+  const fullAddress = [sh.address, sh.city, sh.state, sh.zip_code, sh.country_name || sh.country].filter(Boolean).join(', ') || 'N/A';
   const shareholderType = sh.shareholder_type || 'INDIVIDUAL';
   const initials = (sh.full_name || 'U')
     .split(' ')
@@ -1089,7 +1162,7 @@ function openCreateShareholderModal() {
   openShareholderModal(null);
 }
 
-function openShareholderModal(shareholder = null) {
+async function openShareholderModal(shareholder = null) {
   const modal = document.getElementById('shareholderModal');
   const title = document.getElementById('modalTitle');
   const form = document.getElementById('shareholderForm');
@@ -1107,14 +1180,25 @@ function openShareholderModal(shareholder = null) {
     document.getElementById('formEmail').value = shareholder.email || '';
     document.getElementById('formPhone').value = shareholder.phone || '';
     document.getElementById('formAddress').value = shareholder.address || '';
-    document.getElementById('formCity').value = shareholder.city || '';
-    document.getElementById('formState').value = shareholder.state || '';
+																	   
+																		 
     document.getElementById('formZipCode').value = shareholder.zip_code || '';
-    document.getElementById('formCountry').value = shareholder.country || '';
+																			 
     document.getElementById('formShareholderType').value = shareholder.shareholder_type || 'INDIVIDUAL';
     document.getElementById('formTaxId').value = shareholder.tax_id || '';
+
+    const countryCode = shareholder.country || 'US';
+    await populateFormCountrySelect('formCountry', countryCode);
+    await populateFormSubdivisionSelect('formState', countryCode, shareholder.state || null);
+    const stateSel = document.getElementById('formState');
+    const selectedOpt = stateSel?.options[stateSel.selectedIndex];
+    const subId = selectedOpt?.dataset?.id;
+    await populateFormCitySelect('formCity', subId, shareholder.city || null);
   } else {
     title.textContent = 'Add Shareholder';
+    await populateFormCountrySelect('formCountry', 'US');
+    await populateFormSubdivisionSelect('formState', 'US', null);
+    document.getElementById('formCity').innerHTML = '<option value="">Select City</option>';
   }
   
   modal.classList.remove('hidden');

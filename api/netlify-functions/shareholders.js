@@ -90,12 +90,14 @@ async function handleListShareholders(event, params) {
         s.state,
         s.zip_code,
         s.country,
+        c.name as country_name,
         s.shareholder_type,
         s.tax_id,
         s.is_active,
         s.created_at,
         s.updated_at
       FROM shareholders s
+      LEFT JOIN countries c ON c.iso2 = s.country
       WHERE s.entity_id = $1
     `;
     const qParams = [entityId];
@@ -140,12 +142,14 @@ async function handleGetShareholder(event, params) {
         s.state,
         s.zip_code,
         s.country,
+        c.name as country_name,
         s.shareholder_type,
         s.tax_id,
         s.is_active,
         s.created_at,
         s.updated_at
       FROM shareholders s
+      LEFT JOIN countries c ON c.iso2 = s.country
       WHERE s.id = $1
       `,
       [id]
@@ -373,7 +377,7 @@ async function handleDeleteShareholder(event, params) {
     );
     
     if (parseInt(txCheck.rows[0].cnt) > 0) {
-											   
+
       await query(
         'UPDATE shareholders SET is_active = FALSE, updated_at = CURRENT_TIMESTAMP WHERE id = $1',
         [id]

@@ -86,8 +86,6 @@ async function handleOwnershipReport(event, params) {
             entity = { id: null, name: 'All Entities' };
         }
 		
-											
-
         // Get all active stock types (for one entity or all entities for SUPER_ADMIN)
         let stockTypesResult;
         if (targetEntityId) {
@@ -184,6 +182,7 @@ async function handleOwnershipReport(event, params) {
                     s.city,
                     s.state,
                     s.country,
+                    cn.name as country_name,
                     s.zip_code,
                     s.tax_id,
                     s.email,
@@ -191,15 +190,7 @@ async function handleOwnershipReport(event, params) {
                     s.shareholder_type,
                     s.is_active as shareholder_active,
                     st.entity_stock_type_id,
-                    st.entity_stock_series_id,
-								 
-							 
-																				
-																												
-																												   
-																									  
-								  
-						   
+                    st.entity_stock_series_id,	 
                     COALESCE(SUM(st.shares), 0) as current_shares,
                     MIN(CASE 
                         WHEN st.transaction_type = 'ISSUANCE' THEN st.transaction_date
@@ -207,6 +198,7 @@ async function handleOwnershipReport(event, params) {
                     END) as first_issue_date
                 FROM shareholders s
                 LEFT JOIN share_transactions st ON s.id = st.shareholder_id
+                LEFT JOIN countries cn ON cn.iso2 = s.country
                 WHERE ${targetEntityId ? 's.entity_id = $1' : '1=1'}
         `;
         
@@ -226,7 +218,7 @@ async function handleOwnershipReport(event, params) {
         }
         
         queryText += `
-                GROUP BY s.id, st.entity_stock_type_id, st.entity_stock_series_id
+                GROUP BY s.id, cn.name, st.entity_stock_type_id, st.entity_stock_series_id
             )
             SELECT 
                 sb.*,
@@ -266,6 +258,7 @@ async function handleOwnershipReport(event, params) {
                     city: row.city,
                     state: row.state,
                     country: row.country,
+                    country_name: row.country_name,
                     zip_code: row.zip_code,
                     tax_id: row.tax_id,
                     email: row.email,
@@ -273,7 +266,7 @@ async function handleOwnershipReport(event, params) {
                     shareholder_type: row.shareholder_type,
                     shareholder_active: row.shareholder_active,
                     first_issue_date: row.first_issue_date,
-                    holdings: {},  // keyed by column id (entity_stock_type_id_entity_stock_series_id)
+                    holdings: {},
                     total_shares: 0
                 });
             }
@@ -339,7 +332,7 @@ async function handleOwnershipReport(event, params) {
                 const row = [
                     sh.external_id || sh.shareholder_id,
                     sh.full_name,
-                    [sh.address, sh.city, sh.state, sh.zip_code].filter(Boolean).join(', ')
+                    [sh.address, sh.city, sh.state, sh.zip_code, sh.country_name || sh.country].filter(Boolean).join(', ')
                 ];
                 columns.forEach(col => {
                     row.push(sh.holdings[col.id] || 0);

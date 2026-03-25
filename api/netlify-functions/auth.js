@@ -2,6 +2,11 @@ const bcrypt = require('bcryptjs');
 const { query } = require('./utils/db');
 const { generateToken, authMiddleware, requireRole } = require('./middleware/auth');
 const { sendEmail, buildTempPasswordEmail, buildForgotPasswordEmail, generateTempPassword } = require('./utils/email');
+const { checkRateLimit, getClientIpFromEvent, rateLimitResponse } = require('./middleware/rateLimiter');
+const { validatePassword } = require('./middleware/passwordPolicy');
+const { logAudit, getClientIp } = require('./utils/auditLog');
+
+const BCRYPT_ROUNDS = 12;
 
 function json(statusCode, body, extraHeaders = {}) {
   return {
@@ -28,9 +33,9 @@ exports.handler = async (event) => {
   }
 
   try {
-    if (action === 'login') return await handleLogin(body);
+    if (action === 'login') return await handleLogin(event, body);
     if (action === 'register') return await handleRegister(body);
-    if (action === 'forgot-password') return await handleForgotPassword(body);
+    if (action === 'forgot-password') return await handleForgotPassword(event, body);
     if (action === 'logout') return json(200, { success:true, message:'Logged out' });
     if (action === 'create-user') return await handleCreateUser(event, body);
 
@@ -41,9 +46,21 @@ exports.handler = async (event) => {
   }
 };
 
-async function handleLogin(body) {
+async function handleLogin(event, body) {
   const { email, password, rememberMe } = body;
   if (!email || !password) return json(400, { success:false, error:'Email and password are required' });
+
+  // Rate limit by IP + email combo
+  const clientIp = getClientIpFromEvent(event);
+  const rateLimitKey = `login:${clientIp}:${email.toLowerCase()}`;
+  const ipRateLimitKey = `login-ip:${clientIp}`;
+
+  // Per-email: 5 attempts per 15 min; Per-IP: 20 attempts per 15 min
+  const emailLimit = checkRateLimit(rateLimitKey, 5, 15 * 60 * 1000);
+  if (!emailLimit.allowed) return rateLimitResponse(emailLimit.retryAfterMs);
+
+  const ipLimit = checkRateLimit(ipRateLimitKey, 20, 15 * 60 * 1000);
+  if (!ipLimit.allowed) return rateLimitResponse(ipLimit.retryAfterMs);
 
   const result = await query(`
     SELECT u.*, e.name as entity_name, e.is_active as entity_is_active
@@ -63,6 +80,21 @@ async function handleLogin(body) {
   // Token expiry: 7 days if rememberMe, else 30 minutes
   const expiresIn = rememberMe ? '7d' : '30m';
   const token = generateToken(user, expiresIn);
+
+  // Audit log: successful login
+  try {
+    await logAudit({
+      user_id: user.id,
+      user_email: user.email,
+      user_role: user.role,
+      entity_id: user.entity_id,
+      action: 'LOGIN',
+      resource_type: 'SESSION',
+      resource_id: user.id,
+      details: { rememberMe: !!rememberMe },
+      ip_address: clientIp,
+    });
+  } catch (_) { /* never block login for audit failure */ }
 
   return json(200, {
     success: true,
@@ -98,7 +130,7 @@ async function handleRegister(body) {
 
   // Generate temporary password
   const tempPassword = generateTempPassword();
-  const hashed = await bcrypt.hash(tempPassword, 10);
+  const hashed = await bcrypt.hash(tempPassword, BCRYPT_ROUNDS);
 
   const result = await query(`
     INSERT INTO users (entity_id, email, password_hash, full_name, role, is_active)
@@ -127,12 +159,18 @@ async function handleRegister(body) {
   });
 }
 
-async function handleForgotPassword(body) {
+async function handleForgotPassword(event, body) {
   const { email } = body;
   if (!email) return json(400, { success:false, error:'Email is required' });
 
+  // Rate limit forgot-password by IP
+  const clientIp = getClientIpFromEvent(event);
+  const limitKey = `forgot:${clientIp}`;
+  const limit = checkRateLimit(limitKey, 5, 15 * 60 * 1000);
+  if (!limit.allowed) return rateLimitResponse(limit.retryAfterMs);
+
   const result = await query(`
-    SELECT id, email, full_name FROM users WHERE email = $1 AND is_active = TRUE
+    SELECT id, email, full_name, entity_id, role FROM users WHERE email = $1 AND is_active = TRUE
   `, [email.toLowerCase()]);
 
   // Always return success to avoid email enumeration
@@ -142,10 +180,25 @@ async function handleForgotPassword(body) {
 
   const user = result.rows[0];
   const tempPassword = generateTempPassword();
-  const hashed = await bcrypt.hash(tempPassword, 10);
+  const hashed = await bcrypt.hash(tempPassword, BCRYPT_ROUNDS);
 
   // Update password in DB
   await query('UPDATE users SET password_hash = $1 WHERE id = $2', [hashed, user.id]);
+
+  // Audit log: password reset
+  try {
+    await logAudit({
+      user_id: user.id,
+      user_email: user.email,
+      user_role: user.role,
+      entity_id: user.entity_id,
+      action: 'PASSWORD_RESET',
+      resource_type: 'USER',
+      resource_id: user.id,
+      details: { method: 'forgot-password' },
+      ip_address: clientIp,
+    });
+  } catch (_) { /* never block for audit failure */ }
 
   // Send email
   try {
@@ -176,6 +229,12 @@ async function handleCreateUser(event, body) {
     return json(400, { success:false, error:'email, password, full_name, role are required' }, headers);
   }
 
+  // Validate password complexity
+  const pwCheck = validatePassword(password);
+  if (!pwCheck.valid) {
+    return json(400, { success:false, error: pwCheck.errors.join('. '), error_code: 'ERR_WEAK_PASSWORD' }, headers);
+  }
+
   const validRoles = ['SUPER_ADMIN', 'ENTITY_ADMIN', 'MANAGER', 'VIEWER'];
   if (!validRoles.includes(role)) {
     return json(400, { success:false, error:'Invalid role' }, headers);
@@ -194,7 +253,7 @@ async function handleCreateUser(event, body) {
   const existing = await query('SELECT id FROM users WHERE email = $1', [email.toLowerCase()]);
   if (existing.rows.length) return json(409, { success:false, error:'User already exists' }, headers);
 
-  const hashed = await bcrypt.hash(password, 10);
+  const hashed = await bcrypt.hash(password, BCRYPT_ROUNDS);
 
   const result = await query(`
     INSERT INTO users (entity_id, email, password_hash, full_name, role, is_active, created_by)
