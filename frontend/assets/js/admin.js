@@ -1912,5 +1912,104 @@ const AdminApp = {
   }
 };
 
+/* =====================================================
+   LOCATION DROPDOWNS — cascading country → state → city
+===================================================== */
+const LocationDropdowns = {
+  _cache: { countries: null, states: {}, cities: {} },
+
+  async fetchCountries() {
+    if (this._cache.countries) return this._cache.countries;
+    try {
+      const res = await fetch(`${CONFIG.API_BASE_URL}/locations?action=countries`);
+      const data = await res.json();
+      this._cache.countries = data;
+      return data;
+    } catch (e) { console.error('Failed to load countries', e); return []; }
+  },
+
+  async fetchStates(countryId) {
+    if (this._cache.states[countryId]) return this._cache.states[countryId];
+    try {
+      const res = await fetch(`${CONFIG.API_BASE_URL}/locations?action=states&country_id=${countryId}`);
+      const data = await res.json();
+      this._cache.states[countryId] = data;
+      return data;
+    } catch (e) { console.error('Failed to load states', e); return []; }
+  },
+
+  async fetchCities(stateId) {
+    if (this._cache.cities[stateId]) return this._cache.cities[stateId];
+    try {
+      const res = await fetch(`${CONFIG.API_BASE_URL}/locations?action=cities&state_id=${stateId}`);
+      const data = await res.json();
+      this._cache.cities[stateId] = data;
+      return data;
+    } catch (e) { console.error('Failed to load cities', e); return []; }
+  },
+
+  populateSelect(selectEl, items, valueProp, labelProp, placeholder, selectedValue) {
+    selectEl.innerHTML = `<option value="">${placeholder}</option>`;
+    items.forEach(item => {
+      const opt = document.createElement('option');
+      opt.value = item[valueProp];
+      opt.textContent = item[labelProp];
+      if (selectedValue && item[valueProp].toString() === selectedValue.toString()) opt.selected = true;
+      selectEl.appendChild(opt);
+    });
+  },
+
+  async initDropdownSet(countryId, stateId, cityId, preselect) {
+    const countryEl = document.getElementById(countryId);
+    const stateEl = document.getElementById(stateId);
+    const cityEl = document.getElementById(cityId);
+    if (!countryEl || !stateEl || !cityEl) return;
+
+    const countries = await this.fetchCountries();
+    this.populateSelect(countryEl, countries, 'name', 'name', 'Select Country', preselect?.country);
+
+    // Country change → load states
+    countryEl.onchange = async () => {
+      const selected = countries.find(c => c.name === countryEl.value);
+      stateEl.innerHTML = '<option value="">Select State</option>';
+      cityEl.innerHTML = '<option value="">Select City</option>';
+      if (selected) {
+        const states = await this.fetchStates(selected.id);
+        this.populateSelect(stateEl, states, 'name', 'name', 'Select State', null);
+      }
+    };
+
+    // State change → load cities
+    stateEl.onchange = async () => {
+      const selectedCountry = countries.find(c => c.name === countryEl.value);
+      if (!selectedCountry) return;
+      const states = await this.fetchStates(selectedCountry.id);
+      const selectedState = states.find(s => s.name === stateEl.value);
+      cityEl.innerHTML = '<option value="">Select City</option>';
+      if (selectedState) {
+        const cities = await this.fetchCities(selectedState.id);
+        this.populateSelect(cityEl, cities, 'name', 'name', 'Select City', null);
+      }
+    };
+
+    // Pre-select state and city if editing
+    if (preselect?.country) {
+      const selectedCountry = countries.find(c => c.name === preselect.country);
+      if (selectedCountry) {
+        const states = await this.fetchStates(selectedCountry.id);
+        this.populateSelect(stateEl, states, 'name', 'name', 'Select State', preselect?.state);
+
+        if (preselect?.state) {
+          const selectedState = states.find(s => s.name === preselect.state);
+          if (selectedState) {
+            const cities = await this.fetchCities(selectedState.id);
+            this.populateSelect(cityEl, cities, 'name', 'name', 'Select City', preselect?.city);
+          }
+        }
+      }
+    }
+  }
+};
+
 // Initialize on DOM ready
 document.addEventListener('DOMContentLoaded', () => AdminApp.init());
