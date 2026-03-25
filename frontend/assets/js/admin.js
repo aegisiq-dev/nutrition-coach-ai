@@ -372,7 +372,7 @@ const AdminApp = {
     UI.openModal('shareholderModal');
   },
 
-  editShareholder(id) {
+  async editShareholder(id) {
     const sh = this.state.shareholders.find(s => s.id === id);
     if (!sh) return;
     document.getElementById('shareholderModalTitle').textContent = 'Edit Shareholder';
@@ -382,13 +382,13 @@ const AdminApp = {
     document.getElementById('shareholderEmail').value = sh.email || '';
     document.getElementById('shareholderPhone').value = sh.phone || '';
     document.getElementById('shareholderAddress').value = sh.address || '';
-    document.getElementById('shareholderCity').value = sh.city || '';
-    document.getElementById('shareholderState').value = sh.state || '';
     document.getElementById('shareholderZipCode').value = sh.zip_code || '';
-    document.getElementById('shareholderCountry').value = sh.country || 'US';
     document.getElementById('shareholderType').value = sh.shareholder_type || 'INDIVIDUAL';
     document.getElementById('shareholderTaxId').value = sh.tax_id || '';
     document.getElementById('shareholderActive').checked = sh.is_active;
+    await LocationDropdowns.initDropdownSet('shareholderCountry', 'shareholderState', 'shareholderCity', {
+      country: sh.country, state: sh.state, city: sh.city
+    });
     this.state.isSubmitting = false;
     UI.openModal('shareholderModal');
   },
@@ -878,17 +878,17 @@ const AdminApp = {
     container.innerHTML = html;
   },
 
-  openCreateEntityModal() {
+  async openCreateEntityModal() {
     document.getElementById('entityModalTitle').textContent = 'Add Entity';
     document.getElementById('entityForm').reset();
     document.getElementById('entityId').value = '';
     document.getElementById('entityActive').checked = true;
-    document.getElementById('entityCountry').value = 'US';
+    await LocationDropdowns.initDropdownSet('entityCountry', 'entityState', 'entityCity', null);
     this.state.isSubmitting = false;
     UI.openModal('entityModal');
   },
 
-  editEntity(id) {
+  async editEntity(id) {
     const entity = this.state.entities.find(e => e.id === id);
     if (!entity) return;
     document.getElementById('entityModalTitle').textContent = 'Edit Entity';
@@ -898,12 +898,12 @@ const AdminApp = {
     document.getElementById('entityEmail').value = entity.email || '';
     document.getElementById('entityPhone').value = entity.phone || '';
     document.getElementById('entityAddress').value = entity.address || '';
-    document.getElementById('entityCity').value = entity.city || '';
-    document.getElementById('entityState').value = entity.state || '';
     document.getElementById('entityZipCode').value = entity.zip_code || '';
-    document.getElementById('entityCountry').value = entity.country || 'US';
     document.getElementById('entityTaxId').value = entity.tax_id || '';
     document.getElementById('entityActive').checked = entity.is_active;
+    await LocationDropdowns.initDropdownSet('entityCountry', 'entityState', 'entityCity', {
+      country: entity.country, state: entity.state, city: entity.city
+    });
     this.state.isSubmitting = false;
     UI.openModal('entityModal');
   },
