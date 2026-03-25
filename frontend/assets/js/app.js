@@ -1085,11 +1085,11 @@ function editShareholder(id) {
   }
 }
 
-function openCreateShareholderModal() {
-  openShareholderModal(null);
+async function openCreateShareholderModal() {
+  await openShareholderModal(null);
 }
 
-function openShareholderModal(shareholder = null) {
+async function openShareholderModal(shareholder = null) {
   const modal = document.getElementById('shareholderModal');
   const title = document.getElementById('modalTitle');
   const form = document.getElementById('shareholderForm');
