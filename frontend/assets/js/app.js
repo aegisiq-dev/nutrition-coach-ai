@@ -1107,14 +1107,15 @@ function openShareholderModal(shareholder = null) {
     document.getElementById('formEmail').value = shareholder.email || '';
     document.getElementById('formPhone').value = shareholder.phone || '';
     document.getElementById('formAddress').value = shareholder.address || '';
-    document.getElementById('formCity').value = shareholder.city || '';
-    document.getElementById('formState').value = shareholder.state || '';
     document.getElementById('formZipCode').value = shareholder.zip_code || '';
-    document.getElementById('formCountry').value = shareholder.country || '';
     document.getElementById('formShareholderType').value = shareholder.shareholder_type || 'INDIVIDUAL';
     document.getElementById('formTaxId').value = shareholder.tax_id || '';
+    await LocationDropdowns.initDropdownSet('formCountry', 'formState', 'formCity', {
+      country: shareholder.country, state: shareholder.state, city: shareholder.city
+    });
   } else {
     title.textContent = 'Add Shareholder';
+    await LocationDropdowns.initDropdownSet('formCountry', 'formState', 'formCity', null);
   }
   
   modal.classList.remove('hidden');

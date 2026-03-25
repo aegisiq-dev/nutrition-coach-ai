@@ -362,13 +362,14 @@ const AdminApp = {
     container.innerHTML = html;
   },
 
-  openCreateShareholderModal() {
+  async openCreateShareholderModal() {
     if (!this.state.selectedEntityId) { UI.toast('Please select an entity first', 'warning'); return; }
     document.getElementById('shareholderModalTitle').textContent = 'Add Shareholder';
     document.getElementById('shareholderForm').reset();
     document.getElementById('shareholderId').value = '';
     document.getElementById('shareholderActive').checked = true;
     this.state.isSubmitting = false;
+    await LocationDropdowns.initDropdownSet('shareholderCountry', 'shareholderState', 'shareholderCity', null);
     UI.openModal('shareholderModal');
   },
 
