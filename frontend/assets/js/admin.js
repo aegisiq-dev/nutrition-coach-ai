@@ -1970,41 +1970,55 @@ const LocationDropdowns = {
     this.populateSelect(countryEl, countries, 'name', 'name', 'Select Country', preselect?.country);
 
     // Country change → load states
-    countryEl.onchange = async () => {
-      const selected = countries.find(c => c.name === countryEl.value);
-      stateEl.innerHTML = '<option value="">Select State</option>';
-      cityEl.innerHTML = '<option value="">Select City</option>';
+    const self = this;
+    
+    // Remove old listeners by cloning
+    const newCountryEl = countryEl.cloneNode(true);
+    countryEl.parentNode.replaceChild(newCountryEl, countryEl);
+    const newStateEl = stateEl.cloneNode(true);
+    stateEl.parentNode.replaceChild(newStateEl, stateEl);
+    const newCityEl = cityEl.cloneNode(true);
+    cityEl.parentNode.replaceChild(newCityEl, cityEl);
+
+    // Re-populate countries on the cloned element
+    self.populateSelect(newCountryEl, countries, 'name', 'name', 'Select Country', preselect?.country);
+
+    // Country change → load states
+    newCountryEl.addEventListener('change', async function() {
+      const selected = countries.find(c => c.name === newCountryEl.value);
+      newStateEl.innerHTML = '<option value="">Select State</option>';
+      newCityEl.innerHTML = '<option value="">Select City</option>';
       if (selected) {
-        const states = await this.fetchStates(selected.id);
-        this.populateSelect(stateEl, states, 'name', 'name', 'Select State', null);
+        const states = await self.fetchStates(selected.id);
+        self.populateSelect(newStateEl, states, 'name', 'name', 'Select State', null);
       }
-    };
+    });
 
     // State change → load cities
-    stateEl.onchange = async () => {
-      const selectedCountry = countries.find(c => c.name === countryEl.value);
+    newStateEl.addEventListener('change', async function() {
+      const selectedCountry = countries.find(c => c.name === newCountryEl.value);
       if (!selectedCountry) return;
-      const states = await this.fetchStates(selectedCountry.id);
-      const selectedState = states.find(s => s.name === stateEl.value);
-      cityEl.innerHTML = '<option value="">Select City</option>';
+      const states = await self.fetchStates(selectedCountry.id);
+      const selectedState = states.find(s => s.name === newStateEl.value);
+      newCityEl.innerHTML = '<option value="">Select City</option>';
       if (selectedState) {
-        const cities = await this.fetchCities(selectedState.id);
-        this.populateSelect(cityEl, cities, 'name', 'name', 'Select City', null);
+        const cities = await self.fetchCities(selectedState.id);
+        self.populateSelect(newCityEl, cities, 'name', 'name', 'Select City', null);
       }
-    };
+    });
 
     // Pre-select state and city if editing
     if (preselect?.country) {
       const selectedCountry = countries.find(c => c.name === preselect.country);
       if (selectedCountry) {
-        const states = await this.fetchStates(selectedCountry.id);
-        this.populateSelect(stateEl, states, 'name', 'name', 'Select State', preselect?.state);
+        const states = await self.fetchStates(selectedCountry.id);
+        self.populateSelect(newStateEl, states, 'name', 'name', 'Select State', preselect?.state);
 
         if (preselect?.state) {
           const selectedState = states.find(s => s.name === preselect.state);
           if (selectedState) {
-            const cities = await this.fetchCities(selectedState.id);
-            this.populateSelect(cityEl, cities, 'name', 'name', 'Select City', preselect?.city);
+            const cities = await self.fetchCities(selectedState.id);
+            self.populateSelect(newCityEl, cities, 'name', 'name', 'Select City', preselect?.city);
           }
         }
       }
