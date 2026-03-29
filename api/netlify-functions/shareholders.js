@@ -90,14 +90,12 @@ async function handleListShareholders(event, params) {
         s.state,
         s.zip_code,
         s.country,
-        c.name as country_name,
         s.shareholder_type,
         s.tax_id,
         s.is_active,
         s.created_at,
         s.updated_at
       FROM shareholders s
-      LEFT JOIN countries c ON c.iso2 = s.country
       WHERE s.entity_id = $1
     `;
     const qParams = [entityId];
@@ -142,14 +140,12 @@ async function handleGetShareholder(event, params) {
         s.state,
         s.zip_code,
         s.country,
-        c.name as country_name,
         s.shareholder_type,
         s.tax_id,
         s.is_active,
         s.created_at,
         s.updated_at
       FROM shareholders s
-      LEFT JOIN countries c ON c.iso2 = s.country
       WHERE s.id = $1
       `,
       [id]
@@ -224,9 +220,10 @@ async function handleCreateShareholder(event) {
       `
       INSERT INTO shareholders (
         entity_id, external_id, full_name, email, phone, address,
-        city, state, zip_code, country, shareholder_type, tax_id, is_active
+        city, state, zip_code, country, shareholder_type, tax_id, is_active,
+        country_id, subdivision_id, city_id
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, TRUE)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, TRUE, $13, $14, $15)
       RETURNING *
       `,
       [
@@ -239,9 +236,12 @@ async function handleCreateShareholder(event) {
         city || null,
         state || null,
         zip_code || null,
-        country || 'US',
+        country || null,
         shareholder_type || 'INDIVIDUAL',
-        tax_id || null
+        tax_id || null,
+        body.country_id || null,
+        body.subdivision_id || null,
+        body.city_id || null
       ]
     );
 
@@ -303,7 +303,8 @@ async function handleUpdateShareholder(event) {
 
   const allowedFields = new Set([
     'full_name', 'external_id', 'email', 'phone', 'address', 'city', 'state',
-    'zip_code', 'country', 'shareholder_type', 'tax_id', 'is_active'
+    'zip_code', 'country', 'shareholder_type', 'tax_id', 'is_active',
+    'country_id', 'subdivision_id', 'city_id'
   ]);
 
   const keys = Object.keys(updates).filter(k => allowedFields.has(k));
@@ -377,7 +378,7 @@ async function handleDeleteShareholder(event, params) {
     );
     
     if (parseInt(txCheck.rows[0].cnt) > 0) {
-
+											   
       await query(
         'UPDATE shareholders SET is_active = FALSE, updated_at = CURRENT_TIMESTAMP WHERE id = $1',
         [id]

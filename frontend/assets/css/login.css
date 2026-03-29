@@ -193,15 +193,15 @@
 }
 
 .checkbox-label input[type="checkbox"]:checked + .checkmark {
-  background: hsl(var(--primary));
-  border-color: hsl(var(--primary));
+  background: var(--primary);
+  border-color: var(--primary);
 }
 
 .checkbox-label input[type="checkbox"]:checked + .checkmark::after {
   content: '';
   width: 5px;
   height: 9px;
-  border: solid hsl(var(--navy-900));
+  border: solid var(--navy-900);
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
   margin-top: -2px;

@@ -50,7 +50,7 @@ async function loadLookupCountries() {
   if (_countriesCache) return _countriesCache;
   try {
     const data = await apiCall('/lookups?action=countries');
-    _countriesCache = (data && data.countries) || [];
+    _countriesCache = Array.isArray(data) ? data : [];
     return _countriesCache;
   } catch (e) { console.error('Failed to load countries:', e); return []; }
 }
@@ -76,7 +76,7 @@ async function populateFormSubdivisionSelect(selectId, countryCode, selectedName
   if (!countryCode) return;
   try {
     const data = await apiCall(`/lookups?action=subdivisions&country_code=${encodeURIComponent(countryCode)}`);
-    const subdivisions = (data && data.subdivisions) || [];
+    const subdivisions = Array.isArray(data) ? data : [];
     subdivisions.forEach(s => {
       const opt = document.createElement('option');
       opt.value = s.name;
@@ -95,7 +95,7 @@ async function populateFormCitySelect(selectId, subdivisionId, selectedName) {
   if (!subdivisionId) return;
   try {
     const data = await apiCall(`/lookups?action=cities&subdivision_id=${encodeURIComponent(subdivisionId)}`);
-    const cities = (data && data.cities) || [];
+    const cities = Array.isArray(data) ? data : [];
     cities.forEach(c => {
       const opt = document.createElement('option');
       opt.value = c.name;
@@ -161,7 +161,7 @@ function logout() {
   } else {
     sessionStorage.removeItem('auth_token');
     sessionStorage.removeItem('user');
-
+		 
     window.location.href = 'login.html';
   }
 }
@@ -183,6 +183,9 @@ async function apiCall(path, options = {}) {
     });
 
     clearTimeout(timeoutId);
+			 
+				
+   
 
     if (res.status === 401) {
       logout();
@@ -201,7 +204,7 @@ async function apiCall(path, options = {}) {
     }
     throw error;
   }
-
+			  
 }
 
 /* ================= INITIALIZATION ================= */
@@ -230,6 +233,13 @@ async function initApp() {
   setupRoleBasedUI();
   setupUserDropdown();
   setupMobileMenu();
+
+													   
+						  
+						   
+							 
+					
+	 
 
   try {
     await Promise.all([
@@ -404,6 +414,15 @@ async function loadEntityInfo() {
       
       const entityPhone = document.getElementById('entityPhone');
       if (entityPhone) entityPhone.textContent = entity.phone || 'N/A';
+
+      // Apply entity's default language if set
+      if (entity.default_language && window.i18n) {
+        const currentLang = localStorage.getItem('aegisiq_lang');
+        if (!currentLang || currentLang !== entity.default_language) {
+          localStorage.setItem('aegisiq_lang', entity.default_language);
+          window.i18n.loadLanguage(entity.default_language);
+        }
+      }
     }
   } catch (error) {
     console.error('Error loading entity info:', error);
@@ -1172,6 +1191,7 @@ async function openShareholderModal(shareholder = null) {
   // Reset form
   form.reset();
   document.getElementById('formShareholderId').value = shareholder?.shareholder_id || '';
+										 
   
   if (shareholder) {
     title.textContent = 'Edit Shareholder';
@@ -1180,10 +1200,10 @@ async function openShareholderModal(shareholder = null) {
     document.getElementById('formEmail').value = shareholder.email || '';
     document.getElementById('formPhone').value = shareholder.phone || '';
     document.getElementById('formAddress').value = shareholder.address || '';
-																	   
-																		 
+					
+				   
     document.getElementById('formZipCode').value = shareholder.zip_code || '';
-																			 
+					
     document.getElementById('formShareholderType').value = shareholder.shareholder_type || 'INDIVIDUAL';
     document.getElementById('formTaxId').value = shareholder.tax_id || '';
 
@@ -1194,6 +1214,7 @@ async function openShareholderModal(shareholder = null) {
     const selectedOpt = stateSel?.options[stateSel.selectedIndex];
     const subId = selectedOpt?.dataset?.id;
     await populateFormCitySelect('formCity', subId, shareholder.city || null);
+	   
   } else {
     title.textContent = 'Add Shareholder';
     await populateFormCountrySelect('formCountry', 'US');
@@ -1215,6 +1236,7 @@ async function handleShareholderSubmit(event) {
   withSubmitGuard(btn, async () => {
     const shareholderId = document.getElementById('formShareholderId').value;
     const isEdit = !!shareholderId;
+																	
     const payload = {
       full_name: document.getElementById('formFullName').value,
       external_id: document.getElementById('formExternalId').value || null,
@@ -1225,6 +1247,9 @@ async function handleShareholderSubmit(event) {
       state: document.getElementById('formState').value || null,
       zip_code: document.getElementById('formZipCode').value || null,
       country: document.getElementById('formCountry').value || null,
+												  
+														  
+											
       shareholder_type: document.getElementById('formShareholderType').value,
       tax_id: document.getElementById('formTaxId').value || null,
       entity_id: state.filters.entityId || state.user.entity_id

@@ -228,47 +228,6 @@ function initLanguage(entityLang, userLang) {
   return loadLanguage(lang);
 }
 
-// ---- Auto-init on DOMContentLoaded ----
-
-document.addEventListener('DOMContentLoaded', function() {
-  // Only show language switcher on admin page (admins control language)
-  var isAdminPage = window.location.pathname.indexOf('admin') !== -1;
-
-  if (isAdminPage) {
-    var switcher = createLanguageSwitcher();
-					  
-										
-    var inserted = false;
-   
-
-												   
-				  
-    var topbarRight = document.querySelector('.admin-topbar-right');
-    if (topbarRight) {
-      topbarRight.appendChild(switcher);
-      inserted = true;
-    }
-   
-
-    if (!inserted) {
-      var navRightGroup = document.querySelector('.nav-right-group');
-      if (navRightGroup) {
-        navRightGroup.appendChild(switcher);
-        inserted = true;
-      }
-    }
-
-    if (!inserted) {
-      document.body.appendChild(switcher);
-    }
-  }
-
-  // Initialize language from entity default (stored in localStorage by admin)
-  // Priority: localStorage (set by admin) → fallback 'en'
-																 
-  initLanguage();
-});
-
 // ---- Expose globally ----
 
 window.i18n = {

@@ -327,22 +327,28 @@
         </div>
         <div class="form-row">
           <div class="form-group">
-            <label for="formCity">City</label>
-            <input type="text" id="formCity" />
+            <label for="formCountry">Country</label>
+            <select id="formCountry"><option value="">Select country</option></select>
           </div>
           <div class="form-group">
-            <label for="formState">State</label>
-            <input type="text" id="formState" />
+            <label for="formState">State/Province</label>
+            <select id="formState" disabled><option value="">Select state/province</option></select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="formCity">City</label>
+            <select id="formCity" disabled><option value="">Select city</option></select>
           </div>
           <div class="form-group">
             <label for="formZipCode">Zip Code</label>
             <input type="text" id="formZipCode" />
           </div>
         </div>
-        <div class="form-group">
-          <label for="formCountry">Country</label>
-          <input type="text" id="formCountry" placeholder="e.g. United States" />
-        </div>
+								
+												  
+																				 
+			  
         <div class="form-row">
           <div class="form-group">
             <label for="formShareholderType">Type</label>
@@ -807,6 +813,7 @@
 <div class="toast-container" id="toastContainer"></div>
 
 <!-- i18n -->
+<script src="/assets/js/locationDropdowns.js"></script>
 <script src="/assets/js/i18n.js"></script>
 <!-- App Script - handles all dynamic behavior -->
 <script src="/assets/js/app.js"></script>
