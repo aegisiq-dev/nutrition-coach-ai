@@ -1918,6 +1918,7 @@ const AdminApp = {
 ===================================================== */
 const LocationDropdowns = {
   _cache: { countries: null, states: {}, cities: {} },
+  _listeners: {},
 
   async fetchCountries() {
     if (this._cache.countries) return this._cache.countries;
@@ -1964,61 +1965,60 @@ const LocationDropdowns = {
     const countryEl = document.getElementById(countryId);
     const stateEl = document.getElementById(stateId);
     const cityEl = document.getElementById(cityId);
-    if (!countryEl || !stateEl || !cityEl) return;
+    if (!countryEl || !stateEl || !cityEl) { console.error('Location dropdown elements not found:', countryId, stateId, cityId); return; }
 
+    const self = this;
     const countries = await this.fetchCountries();
     this.populateSelect(countryEl, countries, 'name', 'name', 'Select Country', preselect?.country);
+    stateEl.innerHTML = '<option value="">Select State</option>';
+    cityEl.innerHTML = '<option value="">Select City</option>';
 
-    // Country change → load states
-    const self = this;
-    
-    // Remove old listeners by cloning
-    const newCountryEl = countryEl.cloneNode(true);
-    countryEl.parentNode.replaceChild(newCountryEl, countryEl);
-    const newStateEl = stateEl.cloneNode(true);
-    stateEl.parentNode.replaceChild(newStateEl, stateEl);
-    const newCityEl = cityEl.cloneNode(true);
-    cityEl.parentNode.replaceChild(newCityEl, cityEl);
+    // Remove old listeners
+    const key = countryId + '_' + stateId + '_' + cityId;
+    if (this._listeners[key]) {
+      this._listeners[key].forEach(({ el, type, fn }) => el.removeEventListener(type, fn));
+    }
+    this._listeners[key] = [];
 
-    // Re-populate countries on the cloned element
-    self.populateSelect(newCountryEl, countries, 'name', 'name', 'Select Country', preselect?.country);
-
-    // Country change → load states
-    newCountryEl.addEventListener('change', async function() {
-      const selected = countries.find(c => c.name === newCountryEl.value);
-      newStateEl.innerHTML = '<option value="">Select State</option>';
-      newCityEl.innerHTML = '<option value="">Select City</option>';
+    // Country change handler
+    const onCountryChange = async function() {
+      const selected = countries.find(c => c.name === countryEl.value);
+      stateEl.innerHTML = '<option value="">Select State</option>';
+      cityEl.innerHTML = '<option value="">Select City</option>';
       if (selected) {
         const states = await self.fetchStates(selected.id);
-        self.populateSelect(newStateEl, states, 'name', 'name', 'Select State', null);
+        self.populateSelect(stateEl, states, 'name', 'name', 'Select State', null);
       }
-    });
+    };
+    countryEl.addEventListener('change', onCountryChange);
+    this._listeners[key].push({ el: countryEl, type: 'change', fn: onCountryChange });
 
-    // State change → load cities
-    newStateEl.addEventListener('change', async function() {
-      const selectedCountry = countries.find(c => c.name === newCountryEl.value);
+    // State change handler
+    const onStateChange = async function() {
+      const selectedCountry = countries.find(c => c.name === countryEl.value);
       if (!selectedCountry) return;
       const states = await self.fetchStates(selectedCountry.id);
-      const selectedState = states.find(s => s.name === newStateEl.value);
-      newCityEl.innerHTML = '<option value="">Select City</option>';
+      const selectedState = states.find(s => s.name === stateEl.value);
+      cityEl.innerHTML = '<option value="">Select City</option>';
       if (selectedState) {
         const cities = await self.fetchCities(selectedState.id);
-        self.populateSelect(newCityEl, cities, 'name', 'name', 'Select City', null);
+        self.populateSelect(cityEl, cities, 'name', 'name', 'Select City', null);
       }
-    });
+    };
+    stateEl.addEventListener('change', onStateChange);
+    this._listeners[key].push({ el: stateEl, type: 'change', fn: onStateChange });
 
     // Pre-select state and city if editing
     if (preselect?.country) {
       const selectedCountry = countries.find(c => c.name === preselect.country);
       if (selectedCountry) {
         const states = await self.fetchStates(selectedCountry.id);
-        self.populateSelect(newStateEl, states, 'name', 'name', 'Select State', preselect?.state);
-
+        self.populateSelect(stateEl, states, 'name', 'name', 'Select State', preselect?.state);
         if (preselect?.state) {
           const selectedState = states.find(s => s.name === preselect.state);
           if (selectedState) {
             const cities = await self.fetchCities(selectedState.id);
-            self.populateSelect(newCityEl, cities, 'name', 'name', 'Select City', preselect?.city);
+            self.populateSelect(cityEl, cities, 'name', 'name', 'Select City', preselect?.city);
           }
         }
       }
