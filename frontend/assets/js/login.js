@@ -237,7 +237,7 @@ document.addEventListener('DOMContentLoaded', function() {
       const data = await response.json();
 
       if (data.success) {
-        showSuccess(forgotSuccess, data.message || 'If an account exists, a temporary password has been sent to your email.');
+        showSuccess(forgotSuccess, data.message || 'If an account exists, a password reset link has been sent to your email.');
         setTimeout(() => showLoginForm(), 4000);
       } else {
         showError(forgotError, data.error || 'Something went wrong. Please try again.');

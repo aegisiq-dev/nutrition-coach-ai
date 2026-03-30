@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Unsubscribe - AegisIQ</title>
+  <link rel="stylesheet" href="/assets/css/shared.css">
+  <link rel="stylesheet" href="/assets/css/login.css">
+</head>
+<body>
+  <div class="nav-right-group login-top-bar">
+    <a href="index.html" class="btn btn-hero-outline btn-xl">← Back to Home</a>
+  </div>
+
+  <main>
+    <section class="auth-section">
+      <div class="auth-glow"></div>
+      <div class="auth-container" style="max-width: 500px;">
+        <div class="auth-card">
+          <div class="auth-form-wrapper">
+            <div class="auth-header">
+              <h1 id="unsubTitle">Unsubscribing...</h1>
+              <p id="unsubMessage">Please wait while we process your request.</p>
+            </div>
+            <div id="unsubLoader" style="text-align: center; padding: 2rem 0;">
+              <svg class="spinner" viewBox="0 0 24 24" style="width: 32px; height: 32px; animation: spin 1s linear infinite;">
+                <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" fill="none" stroke-dasharray="31.4 31.4" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div id="unsubResult" style="display: none; text-align: center; padding-top: 1rem;">
+              <a href="index.html" class="btn btn-hero btn-lg">Back to Home</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', async function() {
+      const API_BASE_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+        ? 'http://localhost:8888/api'
+        : '/.netlify/functions';
+
+      const urlParams = new URLSearchParams(window.location.search);
+      const token = urlParams.get('token');
+      const title = document.getElementById('unsubTitle');
+      const message = document.getElementById('unsubMessage');
+      const loader = document.getElementById('unsubLoader');
+      const result = document.getElementById('unsubResult');
+
+      function showResult(titleText, messageText, isError) {
+        loader.style.display = 'none';
+        title.textContent = titleText;
+        title.style.color = isError ? 'hsl(0 84% 60%)' : '';
+        message.textContent = messageText;
+        result.style.display = 'block';
+      }
+
+      if (!token) {
+        showResult('Invalid Link', 'No unsubscribe token found. This link may be invalid.', true);
+        return;
+      }
+
+      try {
+        const response = await fetch(`${API_BASE_URL}/newsletter?action=unsubscribe&token=${encodeURIComponent(token)}`);
+        const data = await response.json();
+
+        if (data.success) {
+          showResult('Unsubscribed Successfully', data.message || 'You have been removed from our mailing list.', false);
+        } else {
+          showResult('Unsubscribe Failed', data.error || 'Something went wrong. Please try again.', true);
+        }
+      } catch (err) {
+        console.error('Unsubscribe error:', err);
+        showResult('Connection Error', 'Unable to reach the server. Please try again later.', true);
+      }
+    });
+  </script>
+</body>
+</html>
