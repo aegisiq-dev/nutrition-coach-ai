@@ -1892,6 +1892,15 @@ const AdminApp = {
       return;
     }
 
+    const btn = document.getElementById('saveLangBtn');
+    const btnText = btn?.querySelector('.btn-text');
+    const btnLoader = btn?.querySelector('.btn-loader');
+
+    // Show loader
+    if (btn) btn.disabled = true;
+    if (btnText) btnText.style.display = 'none';
+    if (btnLoader) btnLoader.style.display = 'inline-flex';
+
     try {
       await API.put('/entities?action=update', {
         entityId: this.state.selectedEntityId,
@@ -1909,6 +1918,11 @@ const AdminApp = {
       UI.toast('Default language updated to ' + select.options[select.selectedIndex].text, 'success');
     } catch (error) {
       UI.toast(error.message || 'Failed to update default language', 'error');
+    } finally {
+      // Hide loader
+      if (btn) btn.disabled = false;
+      if (btnText) btnText.style.display = 'inline-flex';
+      if (btnLoader) btnLoader.style.display = 'none';
     }
   }
 };
