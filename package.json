@@ -5,7 +5,10 @@
   "main": "local-server.js",
   "scripts": {
     "start": "node local-server.js",
-    "dev": "node local-server.js",
+    "dev": "vite",
+    "build": "vite build",
+    "build:dev": "vite build --mode development",
+    "preview": "vite preview",
     "init-db": "node -e \"require('./netlify-functions/utils/dbprod.js').initDb()\""
   },
   "dependencies": {
