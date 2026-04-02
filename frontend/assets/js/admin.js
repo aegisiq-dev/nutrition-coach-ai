@@ -1156,8 +1156,8 @@ const AdminApp = {
                     <p style="color:var(--gold,#c9a84c);font-weight:700;font-size:1.1rem;margin:0 0 .75rem;">$${monthlyPrices[p]}<span style="font-size:.75rem;font-weight:400;">/mo</span></p>
                     ${isCurrent
                       ? '<button class="btn btn-outline btn-sm" style="width:100%;cursor:default;" disabled>Current Plan</button>'
-                      : `<button class="btn btn-outline btn-sm" style="width:100%;">Monthly — $${monthlyPrices[p]}/mo </button>
-                         <button class="btn btn-gold btn-sm" style="width:100%;margin-top:.35rem;">Annual — $${annualPrices[p]}/mo</button>`
+                      : `<button class="btn btn-outline btn-sm" style="width:100%;" onclick="AdminApp.upgradePlan('${p}','monthly')">Monthly — $${monthlyPrices[p]}/mo</button>
+                         <button class="btn btn-gold btn-sm" style="width:100%;margin-top:.35rem;" onclick="AdminApp.upgradePlan('${p}','annual')">Annual — $${annualPrices[p]}/mo</button>`
                     }
                   </div>`;
               }).join('')}
