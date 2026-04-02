@@ -272,7 +272,7 @@ const AdminApp = {
     else if (tabName === 'stock-types') this.loadStockTypes();
     else if (tabName === 'users') this.loadUsers();
     else if (tabName === 'entities') this.renderEntitiesTable();
-    else if (tabName === 'certificates') this.loadCertificates();
+    else if (tabName === 'certificates') this.loadCertificatesTab();
     else if (tabName === 'plan-billing') this.loadPlanBilling();
     else if (tabName === 'system-settings') this.loadSystemSettings();
   },
