@@ -1398,6 +1398,19 @@ const AdminApp = {
     this.loadCertificates();
   },
 
+  async loadCertificatesTab() {
+    if (!this.state.selectedEntityId) { this.loadCertificates(); return; }
+    try {
+      const [shData, stData] = await Promise.all([
+        API.get(`/shareholders?action=list&entity_id=${this.state.selectedEntityId}`),
+        API.get(`/stockTypes?action=list-types&entity_id=${this.state.selectedEntityId}`)
+      ]);
+      this.state.shareholders = Array.isArray(shData?.shareholders) ? shData.shareholders : [];
+      this.state.stockTypes = Array.isArray(stData?.stock_types) ? stData.stock_types : [];
+    } catch (e) { console.error('Pre-load for certificates tab:', e); }
+    await this.loadCertificates();
+  },
+
   /* ---- CERTIFICATES ---- */
   async loadCertificates() {
     if (!this.state.selectedEntityId) {
