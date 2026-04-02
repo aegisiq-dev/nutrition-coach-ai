@@ -210,7 +210,7 @@ const AdminApp = {
     try {
       const entityId = this.state.selectedEntityId;
       if (entityId) {
-        const res = await API.get(`/entities?action=get&id=${entityId}`);
+        const res = await API.get(`/entities?action=get&entityId=${entityId}`);
         if (res?.entity?.default_language && window.i18n && window.i18n.loadLanguage) {
           localStorage.setItem('aegisiq_lang', res.entity.default_language);
           await window.i18n.loadLanguage(res.entity.default_language);
@@ -272,7 +272,7 @@ const AdminApp = {
     else if (tabName === 'stock-types') this.loadStockTypes();
     else if (tabName === 'users') this.loadUsers();
     else if (tabName === 'entities') this.renderEntitiesTable();
-    else if (tabName === 'certificates') this.loadCertificates();
+    else if (tabName === 'certificates') this.loadCertificatesTab();
     else if (tabName === 'plan-billing') this.loadPlanBilling();
     else if (tabName === 'system-settings') this.loadSystemSettings();
   },
@@ -1156,8 +1156,8 @@ const AdminApp = {
                     <p style="color:var(--gold,#c9a84c);font-weight:700;font-size:1.1rem;margin:0 0 .75rem;">$${monthlyPrices[p]}<span style="font-size:.75rem;font-weight:400;">/mo</span></p>
                     ${isCurrent
                       ? '<button class="btn btn-outline btn-sm" style="width:100%;cursor:default;" disabled>Current Plan</button>'
-                      : `<button class="btn btn-outline btn-sm" style="width:100%;">Monthly — $${monthlyPrices[p]}/mo </button>
-                         <button class="btn btn-gold btn-sm" style="width:100%;margin-top:.35rem;">Annual — $${annualPrices[p]}/mo</button>`
+                      : `<button class="btn btn-outline btn-sm" style="width:100%;" onclick="AdminApp.upgradePlan('${p}','monthly')">Monthly — $${monthlyPrices[p]}/mo</button>
+                         <button class="btn btn-gold btn-sm" style="width:100%;margin-top:.35rem;" onclick="AdminApp.upgradePlan('${p}','annual')">Annual — $${annualPrices[p]}/mo</button>`
                     }
                   </div>`;
               }).join('')}
@@ -1396,6 +1396,19 @@ const AdminApp = {
     const ids = ['certFilterStatus', 'certFilterStockType', 'certFilterDateFrom', 'certFilterDateTo', 'certSearchInput'];
     ids.forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
     this.loadCertificates();
+  },
+
+  async loadCertificatesTab() {
+    if (!this.state.selectedEntityId) { this.loadCertificates(); return; }
+    try {
+      const [shData, stData] = await Promise.all([
+        API.get(`/shareholders?action=list&entity_id=${this.state.selectedEntityId}`),
+        API.get(`/stockTypes?action=list-types&entity_id=${this.state.selectedEntityId}`)
+      ]);
+      this.state.shareholders = Array.isArray(shData?.shareholders) ? shData.shareholders : [];
+      this.state.stockTypes = Array.isArray(stData?.stock_types) ? stData.stock_types : [];
+    } catch (e) { console.error('Pre-load for certificates tab:', e); }
+    await this.loadCertificates();
   },
 
   /* ---- CERTIFICATES ---- */
