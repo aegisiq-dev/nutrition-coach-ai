@@ -210,7 +210,7 @@ const AdminApp = {
     try {
       const entityId = this.state.selectedEntityId;
       if (entityId) {
-        const res = await API.get(`/entities?action=get&id=${entityId}`);
+        const res = await API.get(`/entities?action=get&entityId=${entityId}`);
         if (res?.entity?.default_language && window.i18n && window.i18n.loadLanguage) {
           localStorage.setItem('aegisiq_lang', res.entity.default_language);
           await window.i18n.loadLanguage(res.entity.default_language);
