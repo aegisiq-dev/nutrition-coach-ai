@@ -5,7 +5,8 @@
   "main": "local-server.js",
   "scripts": {
     "start": "node local-server.js",
-    "dev": "node local-server.js",
+    "dev": "vite",
+    "build:dev": "vite build",
     "init-db": "node -e \"require('./netlify-functions/utils/dbprod.js').initDb()\""
   },
   "dependencies": {
