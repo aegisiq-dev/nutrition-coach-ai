@@ -197,8 +197,26 @@ const AdminApp = {
     UI.setupMobileMenu();
     this.setupRoleBasedUI();
 
+    // Load language from localStorage immediately, then sync from DB entity
+    if (window.i18n && window.i18n.loadLanguage) {
+      const savedLang = window.i18n.getLang();
+      await window.i18n.loadLanguage(savedLang);
+    }
+
     try { await this.loadEntities(); } catch (e) { console.error('Failed to load entities:', e); UI.toast('Failed to load entities', 'error'); }
     try { await this.loadInitialData(); } catch (e) { console.error('Failed to load initial data:', e); UI.toast('Failed to load initial data', 'error'); }
+
+    // Sync language from entity's default_language in DB
+    try {
+      const entityId = this.state.selectedEntityId;
+      if (entityId) {
+        const res = await API.get(`/entities?action=get&id=${entityId}`);
+        if (res?.entity?.default_language && window.i18n && window.i18n.loadLanguage) {
+          localStorage.setItem('aegisiq_lang', res.entity.default_language);
+          await window.i18n.loadLanguage(res.entity.default_language);
+        }
+      }
+    } catch (e) { console.error('Failed to sync entity language:', e); }
 
     // Handle URL params for tab routing & subscription result
     const urlParams = new URLSearchParams(window.location.search);
@@ -1107,7 +1125,7 @@ const AdminApp = {
           </div>
         </div>
 
-        <!-- Change Plan Card -->
+        <!-- Plan Card -->
         <div class="plan-card">
           <div class="plan-card-header">
             <div class="plan-icon">
@@ -1117,7 +1135,7 @@ const AdminApp = {
               </svg>
             </div>
             <div>
-              <h3 class="plan-name">Change Plan</h3>
+              <h3 class="plan-name">Available Plans</h3>
               <p class="plan-status">Switch to a different plan</p>
             </div>
           </div>
@@ -1138,8 +1156,8 @@ const AdminApp = {
                     <p style="color:var(--gold,#c9a84c);font-weight:700;font-size:1.1rem;margin:0 0 .75rem;">$${monthlyPrices[p]}<span style="font-size:.75rem;font-weight:400;">/mo</span></p>
                     ${isCurrent
                       ? '<button class="btn btn-outline btn-sm" style="width:100%;cursor:default;" disabled>Current Plan</button>'
-                      : `<button class="btn btn-outline btn-sm" onclick="AdminApp.upgradePlan('${p}','monthly')" style="width:100%;">Switch Monthly</button>
-                         <button class="btn btn-gold btn-sm" onclick="AdminApp.upgradePlan('${p}','annual')" style="width:100%;margin-top:.35rem;">Annual — $${annualPrices[p]}/mo</button>`
+                      : `<button class="btn btn-outline btn-sm" style="width:100%;">Monthly — $${monthlyPrices[p]}/mo </button>
+                         <button class="btn btn-gold btn-sm" style="width:100%;margin-top:.35rem;">Annual — $${annualPrices[p]}/mo</button>`
                     }
                   </div>`;
               }).join('')}
@@ -1147,7 +1165,6 @@ const AdminApp = {
             <p style="color:var(--text-muted);font-size:.75rem;margin:.75rem 0 0;text-align:center;">
               Switching plans will cancel your current subscription and start a new one. Extra seats will be reset.
             </p>
-          </div>
           </div>
         </div>
 

@@ -230,7 +230,11 @@ async function handleGetSubscription(user, headers) {
   if ((!e.subscription_status || e.subscription_status === 'none') && e.stripe_customer_id) {
     try {
       const s = getStripe();
-      const subs = await s.subscriptions.list({ customer: e.stripe_customer_id, status: 'all', limit: 1 });
+      // Query active subscriptions first, fall back to all if none found
+      let subs = await s.subscriptions.list({ customer: e.stripe_customer_id, status: 'active', limit: 1 });
+      if (!subs.data.length) {
+        subs = await s.subscriptions.list({ customer: e.stripe_customer_id, status: 'trialing', limit: 1 });
+      }
       if (subs.data.length > 0) {
         const sub = subs.data[0];
         const plan = sub.metadata?.plan || inferPlanFromSubscription(sub) || 'professional';

@@ -150,6 +150,12 @@ async function initApp() {
   // For SUPER_ADMIN, don't pre-select an entity - show all entities
   state.filters.entityId = isSuperAdmin() ? null : user.entity_id;
 
+  // Load saved language immediately on init (before entity data loads)
+  if (window.i18n && window.i18n.loadLanguage) {
+    const savedLang = window.i18n.getLang();
+    await window.i18n.loadLanguage(savedLang);
+  }
+
   updateUserDisplay();
   setupRoleBasedUI();
   setupUserDropdown();
@@ -328,14 +334,14 @@ async function loadEntityInfo() {
       
       const entityPhone = document.getElementById('entityPhone');
       if (entityPhone) entityPhone.textContent = entity.phone || 'N/A';
-      // Apply entity default language if set
+      // Always apply entity default language from DB
       if (entity.default_language && window.i18n && window.i18n.loadLanguage) {
-        const currentLang = window.i18n.getLang();
-        if (currentLang !== entity.default_language) {
-          localStorage.setItem('aegisiq_lang', entity.default_language);
-          await window.i18n.loadLanguage(entity.default_language);
-        }
-      }											 
+												  
+													  
+        localStorage.setItem('aegisiq_lang', entity.default_language);
+        await window.i18n.loadLanguage(entity.default_language);
+		 
+      }
     }
   } catch (error) {
     console.error('Error loading entity info:', error);
