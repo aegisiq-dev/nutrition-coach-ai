@@ -1,16 +1,10 @@
 {
   "compilerOptions": {
+    "skipLibCheck": true,
+    "noEmit": true,
     "allowJs": true,
     "checkJs": false,
-    "isolatedModules": true,
-    "lib": ["ES2020", "DOM", "DOM.Iterable"],
-    "module": "ESNext",
-    "moduleResolution": "bundler",
-    "noEmit": true,
-    "skipLibCheck": true,
-    "strict": false,
-    "target": "ES2020"
+    "strict": false
   },
-  "include": ["src/vite-env.d.ts"],
-  "exclude": ["src/**/*.tsx", "src/**/*.ts", "!src/vite-env.d.ts"]
+  "include": ["src/vite-env.d.ts"]
 }
