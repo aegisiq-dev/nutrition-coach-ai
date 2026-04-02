@@ -362,9 +362,15 @@
                     </select>
                   </div>
                   <div class="settings-actions" id="settingsLangActions" style="display:flex; margin-top:16px; gap:10px;">
-                    <button class="btn btn-primary btn-sm" onclick="AdminApp.saveDefaultLanguage()">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>
-                      Save
+                    <button class="btn btn-primary btn-sm" id="saveLangBtn" onclick="AdminApp.saveDefaultLanguage()">
+                      <span class="btn-text">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>
+                        Save
+                      </span>
+                      <span class="btn-loader" style="display:none;">
+                        <svg class="spinner" width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" fill="none" stroke-dasharray="31.4 31.4" stroke-linecap="round"/></svg>
+                        Saving...
+                      </span>
                     </button>
                     <button class="btn btn-outline btn-sm" onclick="AdminApp.cancelLanguageChange()">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
@@ -1031,6 +1037,7 @@
 <div class="toast-container" id="toastContainer"></div>
 
 <script src="/assets/js/locationDropdowns.js"></script>
+
 <script src="/assets/js/i18n.js"></script>
 <script src="/assets/js/admin.js"></script>
 </body>

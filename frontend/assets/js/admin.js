@@ -98,10 +98,7 @@ const UI = {
     d.textContent = str;
     return d.innerHTML;
   },
-  escapeAttr(str) {
-    if (!str) return '';
-    return str.replace(/&/g, '&amp;').replace(/'/g, '&#39;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  },
+	
   toast(message, type = 'info') {
     const container = document.getElementById('toastContainer');
     if (!container) { alert(message); return; }
@@ -185,86 +182,7 @@ const AdminApp = {
     selectedEntityId: null,
     currentTab: 'shareholders',
     expandedStockTypes: new Set(),
-    isSubmitting: false,
-    countriesCache: null
-  },
-
-  /* ---- GEOGRAPHY LOOKUPS ---- */
-  async loadCountries() {
-    if (this.state.countriesCache) return this.state.countriesCache;
-    try {
-      const data = await API.get('/lookups?action=countries');
-      this.state.countriesCache = (data && data.countries) || [];
-      return this.state.countriesCache;
-    } catch (e) {
-      console.error('Failed to load countries:', e);
-      return [];
-    }
-  },
-
-  async populateCountrySelect(selectId, selectedIso2) {
-    const sel = document.getElementById(selectId);
-    if (!sel) return;
-    const countries = await this.loadCountries();
-    sel.innerHTML = '<option value="">Select Country</option>';
-    countries.forEach(c => {
-      const opt = document.createElement('option');
-      opt.value = c.iso2.trim();
-      opt.textContent = c.name;
-      if (selectedIso2 && c.iso2.trim() === selectedIso2.trim()) opt.selected = true;
-      sel.appendChild(opt);
-    });
-  },
-
-  async populateSubdivisionSelect(selectId, countryCode, selectedName) {
-    const sel = document.getElementById(selectId);
-    if (!sel) return;
-    sel.innerHTML = '<option value="">Select State</option>';
-    if (!countryCode) return;
-    try {
-      const data = await API.get(`/lookups?action=subdivisions&country_code=${encodeURIComponent(countryCode)}`);
-      const subdivisions = (data && data.subdivisions) || [];
-      subdivisions.forEach(s => {
-        const opt = document.createElement('option');
-        opt.value = s.name;
-        opt.dataset.id = s.id;
-        opt.textContent = s.name;
-        if (selectedName && s.name === selectedName) opt.selected = true;
-        sel.appendChild(opt);
-      });
-    } catch (e) { console.error('Failed to load subdivisions:', e); }
-  },
-
-  async populateCitySelect(selectId, subdivisionId, selectedName) {
-    const sel = document.getElementById(selectId);
-    if (!sel) return;
-    sel.innerHTML = '<option value="">Select City</option>';
-    if (!subdivisionId) return;
-    try {
-      const data = await API.get(`/lookups?action=cities&subdivision_id=${encodeURIComponent(subdivisionId)}`);
-      const cities = (data && data.cities) || [];
-      cities.forEach(c => {
-        const opt = document.createElement('option');
-        opt.value = c.name;
-        opt.textContent = c.name;
-        if (selectedName && c.name === selectedName) opt.selected = true;
-        sel.appendChild(opt);
-      });
-    } catch (e) { console.error('Failed to load cities:', e); }
-  },
-
-  async onCountryChange(prefix) {
-    const countryCode = document.getElementById(`${prefix}Country`).value;
-    await this.populateSubdivisionSelect(`${prefix}State`, countryCode, null);
-    const citySelect = document.getElementById(`${prefix}City`);
-    if (citySelect) citySelect.innerHTML = '<option value="">Select City</option>';
-  },
-
-  async onSubdivisionChange(prefix) {
-    const stateSel = document.getElementById(`${prefix}State`);
-    const selectedOption = stateSel?.options[stateSel.selectedIndex];
-    const subdivisionId = selectedOption?.dataset?.id;
-    await this.populateCitySelect(`${prefix}City`, subdivisionId, null);
+    isSubmitting: false
   },
 
   /* ---- INIT ---- */
@@ -280,13 +198,6 @@ const AdminApp = {
     this.setupRoleBasedUI();
 
     try { await this.loadEntities(); } catch (e) { console.error('Failed to load entities:', e); UI.toast('Failed to load entities', 'error'); }
-
-																	 
-					   
-																										   
-																														 
-	   
-
     try { await this.loadInitialData(); } catch (e) { console.error('Failed to load initial data:', e); UI.toast('Failed to load initial data', 'error'); }
 
     // Handle URL params for tab routing & subscription result
@@ -343,7 +254,7 @@ const AdminApp = {
     else if (tabName === 'stock-types') this.loadStockTypes();
     else if (tabName === 'users') this.loadUsers();
     else if (tabName === 'entities') this.renderEntitiesTable();
-    else if (tabName === 'certificates') { this.loadCertificatesTabData(); }
+    else if (tabName === 'certificates') this.loadCertificates();
     else if (tabName === 'plan-billing') this.loadPlanBilling();
     else if (tabName === 'system-settings') this.loadSystemSettings();
   },
@@ -400,7 +311,7 @@ const AdminApp = {
     if (this.state.currentTab === 'shareholders') this.loadShareholders();
     else if (this.state.currentTab === 'stock-types') this.loadStockTypes();
     else if (this.state.currentTab === 'users') this.loadUsers();
-    else if (this.state.currentTab === 'certificates') this.loadCertificatesTabData();
+    else if (this.state.currentTab === 'certificates') this.loadCertificates();
     else if (this.state.currentTab === 'system-settings') this.loadSystemSettings();
   },
 
@@ -458,11 +369,8 @@ const AdminApp = {
     document.getElementById('shareholderForm').reset();
     document.getElementById('shareholderId').value = '';
     document.getElementById('shareholderActive').checked = true;
-												  
     this.state.isSubmitting = false;
-    await this.populateCountrySelect('shareholderCountry', 'US');
-    await this.populateSubdivisionSelect('shareholderState', 'US', null);
-    document.getElementById('shareholderCity').innerHTML = '<option value="">Select City</option>';
+    await LocationDropdowns.initDropdownSet('shareholderCountry', 'shareholderState', 'shareholderCity', null);
     UI.openModal('shareholderModal');
   },
 
@@ -480,23 +388,10 @@ const AdminApp = {
     document.getElementById('shareholderType').value = sh.shareholder_type || 'INDIVIDUAL';
     document.getElementById('shareholderTaxId').value = sh.tax_id || '';
     document.getElementById('shareholderActive').checked = sh.is_active;
-												  
-						
-																	 
-								 
-										 
-						  
-		 
-	 
+    await LocationDropdowns.initDropdownSet('shareholderCountry', 'shareholderState', 'shareholderCity', {
+      country: sh.country, state: sh.state, city: sh.city
+    });
     this.state.isSubmitting = false;
-
-    const countryCode = sh.country || 'US';
-    await this.populateCountrySelect('shareholderCountry', countryCode);
-    await this.populateSubdivisionSelect('shareholderState', countryCode, sh.state || null);
-    const stateSel = document.getElementById('shareholderState');
-    const selectedOpt = stateSel?.options[stateSel.selectedIndex];
-    const subId = selectedOpt?.dataset?.id;
-    await this.populateCitySelect('shareholderCity', subId, sh.city || null);
     UI.openModal('shareholderModal');
   },
 
@@ -509,7 +404,6 @@ const AdminApp = {
 
     const id = document.getElementById('shareholderId').value;
     const isEdit = !!id;
-																			 
     const payload = {
       full_name: document.getElementById('shareholderFullName').value,
       external_id: document.getElementById('shareholderExternalId').value || null,
@@ -520,9 +414,6 @@ const AdminApp = {
       state: document.getElementById('shareholderState').value || null,
       zip_code: document.getElementById('shareholderZipCode').value || null,
       country: document.getElementById('shareholderCountry').value || 'US',
-													
-															
-											  
       shareholder_type: document.getElementById('shareholderType').value,
       tax_id: document.getElementById('shareholderTaxId').value || null,
       is_active: document.getElementById('shareholderActive').checked,
@@ -994,11 +885,8 @@ const AdminApp = {
     document.getElementById('entityForm').reset();
     document.getElementById('entityId').value = '';
     document.getElementById('entityActive').checked = true;
-											 
+    await LocationDropdowns.initDropdownSet('entityCountry', 'entityState', 'entityCity', null);
     this.state.isSubmitting = false;
-    await this.populateCountrySelect('entityCountry', 'US');
-    await this.populateSubdivisionSelect('entityState', 'US', null);
-    document.getElementById('entityCity').innerHTML = '<option value="">Select City</option>';
     UI.openModal('entityModal');
   },
 
@@ -1012,32 +900,13 @@ const AdminApp = {
     document.getElementById('entityEmail').value = entity.email || '';
     document.getElementById('entityPhone').value = entity.phone || '';
     document.getElementById('entityAddress').value = entity.address || '';
-				 
-				   
     document.getElementById('entityZipCode').value = entity.zip_code || '';
-				   
     document.getElementById('entityTaxId').value = entity.tax_id || '';
     document.getElementById('entityActive').checked = entity.is_active;
-																			
-											 
-																   
-							
-																
-									 
-											 
-							  
-		 
-	 
+    await LocationDropdowns.initDropdownSet('entityCountry', 'entityState', 'entityCity', {
+      country: entity.country, state: entity.state, city: entity.city
+    });
     this.state.isSubmitting = false;
-
-    const countryCode = entity.country || 'US';
-    await this.populateCountrySelect('entityCountry', countryCode);
-    await this.populateSubdivisionSelect('entityState', countryCode, entity.state || null);
-    // Get subdivision ID for city loading
-    const stateSel = document.getElementById('entityState');
-    const selectedOpt = stateSel?.options[stateSel.selectedIndex];
-    const subId = selectedOpt?.dataset?.id;
-    await this.populateCitySelect('entityCity', subId, entity.city || null);
     UI.openModal('entityModal');
   },
 
@@ -1050,7 +919,6 @@ const AdminApp = {
 
     const id = document.getElementById('entityId').value;
     const isEdit = !!id;
-																			
     const payload = {
       name: document.getElementById('entityName').value,
       legal_name: document.getElementById('entityLegalName').value || null,
@@ -1277,10 +1145,10 @@ const AdminApp = {
               }).join('')}
             </div>
             <p style="color:var(--text-muted);font-size:.75rem;margin:.75rem 0 0;text-align:center;">
-            Switching plans will cancel your current subscription and start a new one. Extra seats will be reset.
+              Switching plans will cancel your current subscription and start a new one. Extra seats will be reset.
             </p>
           </div>
-				
+          </div>
         </div>
 
         <!-- Seat Usage Card -->
@@ -1514,25 +1382,6 @@ const AdminApp = {
   },
 
   /* ---- CERTIFICATES ---- */
-  async loadCertificatesTabData() {
-    // Pre-load shareholders and stock types needed for Generate Certificate modal
-    if (this.state.selectedEntityId) {
-      try {
-        if (!this.state.shareholders || this.state.shareholders.length === 0) {
-          const shData = await API.get(`/shareholders?action=list&entity_id=${this.state.selectedEntityId}&include_inactive=false`);
-          this.state.shareholders = Array.isArray(shData?.shareholders) ? shData.shareholders : [];
-        }
-        if (!this.state.stockTypes || this.state.stockTypes.length === 0) {
-          const stData = await API.get(`/stockTypes?action=list-types&entity_id=${this.state.selectedEntityId}`);
-          this.state.stockTypes = stData?.stock_types || [];
-        }
-      } catch (e) {
-        console.error('Failed to preload cert dependencies:', e);
-      }
-    }
-    await this.loadCertificates();
-  },
-
   async loadCertificates() {
     if (!this.state.selectedEntityId) {
       const container = document.getElementById('certificatesTable');
@@ -1625,14 +1474,14 @@ const AdminApp = {
             </svg>
           </button>
           ${cert.status === 'ISSUED' && Auth.isAdmin() ? `
-            <button class="btn-table danger" onclick="AdminApp.openCancelCertificateModal(${cert.id}, '${UI.escapeAttr(cert.certificate_number)}', '${UI.escapeAttr(cert.shareholder_name)}', ${cert.shares})" title="Cancel">
+            <button class="btn-table danger" onclick="AdminApp.openCancelCertificateModal(${cert.id}, '${UI.escapeHtml(cert.certificate_number)}', '${UI.escapeHtml(cert.shareholder_name)}', ${cert.shares})" title="Cancel">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="12" cy="12" r="10"></circle>
                 <line x1="15" y1="9" x2="9" y2="15"></line>
                 <line x1="9" y1="9" x2="15" y2="15"></line>
               </svg>
             </button>
-            <button class="btn-table edit" onclick="AdminApp.openReissueCertificateModal(${cert.id}, '${UI.escapeAttr(cert.certificate_number)}', '${UI.escapeAttr(cert.shareholder_name)}', ${cert.shares})" title="Reissue">
+            <button class="btn-table edit" onclick="AdminApp.openReissueCertificateModal(${cert.id}, '${UI.escapeHtml(cert.certificate_number)}', '${UI.escapeHtml(cert.shareholder_name)}', ${cert.shares})" title="Reissue">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <polyline points="17 1 21 5 17 9"></polyline>
                 <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
@@ -1640,7 +1489,7 @@ const AdminApp = {
                 <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
               </svg>
             </button>
-            <button class="btn-table" onclick="AdminApp.openReportLostModal(${cert.id}, '${UI.escapeAttr(cert.certificate_number)}', '${UI.escapeAttr(cert.shareholder_name)}', ${cert.shares})" title="Report Lost" style="color:var(--warning);">
+            <button class="btn-table" onclick="AdminApp.openReportLostModal(${cert.id}, '${UI.escapeHtml(cert.certificate_number)}', '${UI.escapeHtml(cert.shareholder_name)}', ${cert.shares})" title="Report Lost" style="color:var(--warning);">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
                 <line x1="12" y1="9" x2="12" y2="13"></line>
@@ -1649,7 +1498,7 @@ const AdminApp = {
             </button>
           ` : ''}
           ${cert.cancelled_reason === 'LOST' ? `
-            <button class="btn-table" onclick="AdminApp.openGenerateAffidavitModal(${cert.id}, '${UI.escapeAttr(cert.certificate_number)}', '${UI.escapeAttr(cert.shareholder_name)}', ${cert.shares})" title="Generate Affidavit" style="color:var(--gold);">
+            <button class="btn-table" onclick="AdminApp.openGenerateAffidavitModal(${cert.id}, '${UI.escapeHtml(cert.certificate_number)}', '${UI.escapeHtml(cert.shareholder_name)}', ${cert.shares})" title="Generate Affidavit" style="color:var(--gold);">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                 <polyline points="14 2 14 8 20 8"></polyline>
@@ -1776,14 +1625,15 @@ const AdminApp = {
       }
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
-      window.open(url, '_blank');
+								 
       const a = document.createElement('a');
       a.href = url;
       a.download = `certificate_${certificateId}.pdf`;
+      a.style.display = 'none';
       document.body.appendChild(a);
       a.click();
       a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
     } catch (err) {
       UI.toast('Failed to download certificate PDF', 'error');
     }
@@ -2001,7 +1851,7 @@ const AdminApp = {
       const select = document.getElementById('settingsDefaultLanguage');
       if (select) select.value = lang;
       this.updateLangBadge(lang);
-      // Buttons always visible, no hide logic
+
     } catch (error) {
       console.error('Failed to load system settings:', error);
     }
@@ -2026,7 +1876,7 @@ const AdminApp = {
   },
 
   onLanguageSelectChange() {
-    // No hide/show logic — buttons always visible
+
   },
 
   cancelLanguageChange() {
@@ -2043,14 +1893,14 @@ const AdminApp = {
       UI.toast('Please select an entity first', 'warning');
       return;
     }
+	const btn = document.getElementById('saveLangBtn');
+    const btnText = btn?.querySelector('.btn-text');
+    const btnLoader = btn?.querySelector('.btn-loader');
 
-    // Show loader on save button
-    const saveBtn = document.querySelector('#settingsLangActions .btn-primary');
-    const originalBtnHTML = saveBtn ? saveBtn.innerHTML : '';
-    if (saveBtn) {
-      saveBtn.disabled = true;
-      saveBtn.innerHTML = '<svg class="spinner" width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" fill="none" stroke-dasharray="31.4 31.4" stroke-linecap="round"/></svg> Saving...';
-    }
+    // Show loader
+    if (btn) btn.disabled = true;
+    if (btnText) btnText.style.display = 'none';
+    if (btnLoader) btnLoader.style.display = 'inline-flex';													
 
     try {
       await API.put('/entities?action=update', {
@@ -2059,7 +1909,6 @@ const AdminApp = {
       });
       this._savedLang = lang;
       this.updateLangBadge(lang);
-
 
       // Apply the language immediately across the application
       localStorage.setItem('aegisiq_lang', lang);
@@ -2071,13 +1920,13 @@ const AdminApp = {
     } catch (error) {
       UI.toast(error.message || 'Failed to update default language', 'error');
     } finally {
-      if (saveBtn) {
-        saveBtn.disabled = false;
-        saveBtn.innerHTML = originalBtnHTML;
-      }
+      // Hide loader
+      if (btn) btn.disabled = false;
+      if (btnText) btnText.style.display = 'inline-flex';
+      if (btnLoader) btnLoader.style.display = 'none';
     }
   }
 };
-
+  
 // Initialize on DOM ready
 document.addEventListener('DOMContentLoaded', () => AdminApp.init());

@@ -25,7 +25,7 @@ const LocationDropdowns = (() => {
 
   async function loadCountries() {
     if (!countriesCache) {
-      countriesCache = await fetchJSON(`${API_BASE}/locations?action=countries`);
+      countriesCache = await fetchJSON(`${API_BASE}/lookups?action=countries`);
     }
     return countriesCache;
   }
@@ -34,7 +34,7 @@ const LocationDropdowns = (() => {
     if (!countryId) return [];
     const key = `c${countryId}`;
     if (!subdivisionsCache[key]) {
-      subdivisionsCache[key] = await fetchJSON(`${API_BASE}/locations?action=subdivisions&country_id=${countryId}`);
+      subdivisionsCache[key] = await fetchJSON(`${API_BASE}/lookups?action=subdivisions&country_id=${countryId}`);
     }
     return subdivisionsCache[key];
   }
@@ -43,7 +43,7 @@ const LocationDropdowns = (() => {
     if (!countryId) return [];
     const key = `c${countryId}_s${subdivisionId || 'all'}`;
     if (!citiesCache[key]) {
-      let url = `${API_BASE}/locations?action=cities&country_id=${countryId}`;
+      let url = `${API_BASE}/lookups?action=cities&country_id=${countryId}`;
       if (subdivisionId) url += `&subdivision_id=${subdivisionId}`;
       citiesCache[key] = await fetchJSON(url);
     }
@@ -217,5 +217,19 @@ const LocationDropdowns = (() => {
     };
   }
 
-  return { init, setValuesByElId, reset, getValues, loadCountries };
+  /**
+   * Backward-compatible alias used by admin.js / app.js
+   * initDropdownSet(countryId, stateId, cityId, preselect)
+   */
+  async function initDropdownSet(countryId, stateId, cityId, preselect) {
+    const ids = { country: countryId, subdivision: stateId, city: cityId };
+    const initialValues = preselect ? {
+      countryId: preselect.country,
+      subdivisionId: preselect.state,
+      cityId: preselect.city
+    } : undefined;
+    await init(ids, initialValues);
+  }
+
+  return { init, initDropdownSet, setValuesByElId, reset, getValues, loadCountries };
 })();

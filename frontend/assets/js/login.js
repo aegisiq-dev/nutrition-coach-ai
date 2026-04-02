@@ -40,10 +40,11 @@ document.addEventListener('DOMContentLoaded', function() {
 
   // Clear stale session
   sessionStorage.removeItem('auth_token');
-  sessionStorage.removeItem('user');
+  sessionStorage.removeItem('user');									
   localStorage.removeItem('auth_token');
   localStorage.removeItem('user');
-						 
+  sessionStorage.clear();
+
   const logoutMessage = sessionStorage.getItem('logout_message');
   if (logoutMessage) {
     sessionStorage.removeItem('logout_message');
@@ -163,7 +164,7 @@ document.addEventListener('DOMContentLoaded', function() {
       const data = await response.json();
 
       if (data.success) {
-        // Use sessionStorage for auth tokens — cleared on tab close (XSS-safer)
+		// Use sessionStorage for auth tokens — cleared on tab close (XSS-safer)
         sessionStorage.setItem('auth_token', data.token);
         sessionStorage.setItem('user', JSON.stringify(data.user));
         window.location.href = 'app.html';
@@ -238,7 +239,7 @@ document.addEventListener('DOMContentLoaded', function() {
       const data = await response.json();
 
       if (data.success) {
-        showSuccess(forgotSuccess, data.message || 'If an account exists, a temporary password has been sent to your email.');
+        showSuccess(forgotSuccess, data.message || 'If an account exists, a password reset link has been sent to your email.');
         setTimeout(() => showLoginForm(), 4000);
       } else {
         showError(forgotError, data.error || 'Something went wrong. Please try again.');

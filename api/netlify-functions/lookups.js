@@ -2,7 +2,7 @@
  * Locations API - Countries, Subdivisions, Cities
  * GET ?action=countries
  * GET ?action=subdivisions&country_id=X
- * GET ?action=cities&country_id=X[&subdivision_id=Y]
+ * GET ?action=cities&country_id=X|country_code=US[&subdivision_id=Y]
  */
 
 const { query } = require('./utils/db');
@@ -65,9 +65,17 @@ exports.handler = async (event) => {
       }
 
       case 'cities': {
-        const countryId = params.country_id;
+        let countryId = params.country_id;
+        const countryCode = params.country_code;
+        if (!countryId && countryCode) {
+          const countryRes = await query(
+            `SELECT id FROM countries WHERE iso2 = $1`,
+            [countryCode]
+          );
+          countryId = countryRes.rows[0]?.id;
+        }
         if (!countryId) {
-          return { statusCode: 400, headers, body: JSON.stringify({ error: 'country_id required' }) };
+          return { statusCode: 400, headers, body: JSON.stringify({ error: 'country_id or country_code required' }) };
         }
         let sql = `SELECT id, name FROM cities WHERE country_id = $1 AND is_active = true`;
         const qParams = [countryId];
