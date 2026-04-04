@@ -161,6 +161,8 @@ async function initApp() {
   setupUserDropdown();
   setupMobileMenu();
 
+  await handleStripeReturnFlow();
+
   try {
     await Promise.all([
       loadEntities(),
@@ -172,6 +174,34 @@ async function initApp() {
     console.error('Init error:', error);
     showToast('Failed to load application data', 'error');
   }
+}
+
+async function handleStripeReturnFlow() {
+  const url = new URL(window.location.href);
+  const subscriptionResult = url.searchParams.get('subscription');
+  const billingReturn = url.searchParams.get('billing');
+
+  if (!subscriptionResult && !billingReturn) return;
+
+  try {
+    await apiCall('/billing?action=subscription&refresh=1');
+    console.log('🔄 Refreshed subscription state after Stripe return');
+  } catch (error) {
+    console.error('Stripe return refresh failed:', error);
+  }
+
+  if (subscriptionResult === 'success') {
+    showToast('Subscription updated successfully', 'success');
+  } else if (subscriptionResult === 'cancelled') {
+    showToast('Subscription checkout was cancelled', 'warning');
+  } else if (billingReturn === 'portal') {
+    showToast('Billing changes synced', 'success');
+  }
+
+  url.searchParams.delete('subscription');
+  url.searchParams.delete('billing');
+  const nextUrl = `${url.pathname}${url.searchParams.toString() ? `?${url.searchParams.toString()}` : ''}${url.hash}`;
+  window.history.replaceState({}, '', nextUrl);
 }
 
 /* ================= USER DISPLAY ================= */
