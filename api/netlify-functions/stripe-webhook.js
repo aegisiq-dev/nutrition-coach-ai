@@ -142,7 +142,7 @@ async function handleSubscriptionChange(subscription) {
     ? new Date(subscription.current_period_end * 1000)
     : null;
 
-									 
+  // Attempt 1: Match by stripe_subscription_id
   let result = await query(`
     UPDATE entities
     SET subscription_status = $1,
@@ -154,37 +154,74 @@ async function handleSubscriptionChange(subscription) {
     : [subscription.status, periodEnd, subscription.id]
   );
 
-  if (result.rowCount === 0 && subscription.customer) {
-    result = await query(`
-				 
-      UPDATE entities
-      SET subscription_status = $1,
-          subscription_current_period_end = $2
-          ${plan ? ', subscription_plan = $3' : ''},
-          stripe_subscription_id = ${plan ? '$4' : '$3'}
-      WHERE stripe_customer_id = ${plan ? '$5' : '$4'}
-    `, plan
-      ? [subscription.status, periodEnd, plan, subscription.id, subscription.customer]
-      : [subscription.status, periodEnd, subscription.id, subscription.customer]
-    );
+  if (result.rowCount > 0) {
+    console.log(`✅ Subscription sync by subscription_id: ${subscription.id} → ${subscription.status} (plan: ${plan || 'unknown'})`);
+    return;
   }
 
-  if (result.rowCount === 0 && subscription.metadata?.entity_id) {
-    await query(`
-      UPDATE entities
-      SET stripe_customer_id = COALESCE(stripe_customer_id, $1),
-          stripe_subscription_id = $2,
-          subscription_status = $3,
-          subscription_current_period_end = $4
-          ${plan ? ', subscription_plan = $5' : ''}
-      WHERE id = ${plan ? '$6' : '$5'}
-    `, plan
-      ? [subscription.customer, subscription.id, subscription.status, periodEnd, plan, subscription.metadata.entity_id]
-      : [subscription.customer, subscription.id, subscription.status, periodEnd, subscription.metadata.entity_id]
-    );
+  // Attempt 2: Fallback — match by stripe_customer_id (handles cases where stripe_subscription_id was cleared during upgrade)
+  if (subscription.customer) {
+    const params = [subscription.status, periodEnd, subscription.id, subscription.customer];
+    let sql;
+    if (plan) {
+      sql = `
+        UPDATE entities
+        SET subscription_status = $1,
+            subscription_current_period_end = $2,
+            stripe_subscription_id = $3,
+            subscription_plan = $5
+        WHERE stripe_customer_id = $4
+      `;
+      params.push(plan);
+    } else {
+      sql = `
+        UPDATE entities
+        SET subscription_status = $1,
+            subscription_current_period_end = $2,
+            stripe_subscription_id = $3
+        WHERE stripe_customer_id = $4
+      `;
+    }
+    result = await query(sql, params);
+
+    if (result.rowCount > 0) {
+      console.log(`✅ Subscription sync by customer_id fallback: ${subscription.customer} → ${subscription.status} (plan: ${plan || 'unknown'}, sub: ${subscription.id})`);
+      return;
+    }
   }
 
-  console.log(`✅ Subscription sync ${subscription.id} → ${subscription.status} (plan: ${plan || 'unknown'})`);
+  // Attempt 3: Fallback — match by entity_id in metadata
+  if (subscription.metadata?.entity_id) {
+    const params = [subscription.customer, subscription.id, subscription.status, periodEnd];
+    let sql;
+    if (plan) {
+      sql = `
+        UPDATE entities
+        SET stripe_customer_id = COALESCE(stripe_customer_id, $1),
+            stripe_subscription_id = $2,
+            subscription_status = $3,
+            subscription_current_period_end = $4,
+            subscription_plan = $5
+        WHERE id = $6
+      `;
+      params.push(plan, subscription.metadata.entity_id);
+    } else {
+      sql = `
+        UPDATE entities
+        SET stripe_customer_id = COALESCE(stripe_customer_id, $1),
+            stripe_subscription_id = $2,
+            subscription_status = $3,
+            subscription_current_period_end = $4
+        WHERE id = $5
+      `;
+      params.push(subscription.metadata.entity_id);
+    }
+    await query(sql, params);
+    console.log(`✅ Subscription sync by entity_id metadata fallback: ${subscription.metadata.entity_id} → ${subscription.status}`);
+    return;
+  }
+
+  console.warn(`⚠️ Subscription sync failed — no matching entity found for sub: ${subscription.id}, customer: ${subscription.customer}`);
 }
 
 function inferPlanFromPriceId(source) {
