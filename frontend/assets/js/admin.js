@@ -1249,7 +1249,7 @@ const AdminApp = {
     try {
       const data = await API.get('/billing?action=portal');
       if (data && data.url) {
-        window.open(data.url, '_blank');
+        window.location.href = data.url;
       } else {
         UI.toast('Could not open billing portal', 'error');
       }
