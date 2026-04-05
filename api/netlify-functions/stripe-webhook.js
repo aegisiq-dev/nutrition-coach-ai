@@ -134,14 +134,17 @@ async function handleCheckoutCompleted(session) {
     return;
   }
 
+  const priceId = session.line_items?.[0]?.price?.id || null;
+
   await query(`
     UPDATE entities
     SET stripe_customer_id = $1,
         stripe_subscription_id = $2,
         subscription_status = 'active',
-        subscription_plan = $3
+        subscription_plan = $3,
+        stripe_price_id = COALESCE($5, stripe_price_id)
     WHERE id = $4
-  `, [customerId, subscriptionId, plan, entityId]);
+  `, [customerId, subscriptionId, plan, entityId, priceId]);
 
   console.log(`✅ Checkout completed → entity ${entityId}, plan=${plan}, sub=${subscriptionId}`);
 }
@@ -189,6 +192,12 @@ async function handleSubscriptionChange(subscription) {
   if (subscription.customer) {
     setClauses.push(`stripe_customer_id = COALESCE(stripe_customer_id, $${params.length + 1})`);
     params.push(subscription.customer);
+  }
+
+  // Always store the current price ID
+  if (currentPriceId) {
+    setClauses.push(`stripe_price_id = $${params.length + 1}`);
+    params.push(currentPriceId);
   }
 
   if (plan) {

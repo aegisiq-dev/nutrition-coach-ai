@@ -217,7 +217,7 @@ async function handleGetSubscription(event, user, headers) {
   const forceRefresh = (event.queryStringParameters || {}).refresh === '1';
   const result = await query(
     `SELECT subscription_plan, subscription_status, stripe_subscription_id,
-            subscription_current_period_end, stripe_customer_id
+            subscription_current_period_end, stripe_customer_id, stripe_price_id
      FROM entities WHERE id = $1`,
     [user.entity_id]
   );
@@ -243,17 +243,20 @@ async function handleGetSubscription(event, user, headers) {
         const plan = sub.metadata?.plan || inferPlanFromSubscription(sub) || 'professional';
         const periodEnd = sub.current_period_end ? new Date(sub.current_period_end * 1000) : null;
 
+        const stripePriceId = sub.items?.data?.[0]?.price?.id || null;
+
         await query(`
           UPDATE entities
           SET stripe_subscription_id = $1,
               subscription_status = $2,
               subscription_plan = $3,
-              subscription_current_period_end = $4
+              subscription_current_period_end = $4,
+              stripe_price_id = COALESCE($6, stripe_price_id)
           WHERE id = $5
-        `, [sub.id, sub.status, plan, periodEnd, user.entity_id]);
+        `, [sub.id, sub.status, plan, periodEnd, user.entity_id, stripePriceId]);
 
-        e = { ...e, stripe_subscription_id: sub.id, subscription_status: sub.status, subscription_plan: plan, subscription_current_period_end: periodEnd };
-        console.log(`🔄 ${forceRefresh ? 'Force-synced' : 'Synced'} subscription from Stripe for entity ${user.entity_id}: ${plan} (${sub.status})`);
+        e = { ...e, stripe_subscription_id: sub.id, subscription_status: sub.status, subscription_plan: plan, subscription_current_period_end: periodEnd, stripe_price_id: stripePriceId };
+        console.log(`🔄 ${forceRefresh ? 'Force-synced' : 'Synced'} subscription from Stripe for entity ${user.entity_id}: ${plan} (${sub.status}), price=${stripePriceId}`);
       } else if (forceRefresh) {
         await query(`
           UPDATE entities
