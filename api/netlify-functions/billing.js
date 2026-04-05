@@ -217,7 +217,7 @@ async function handleGetSubscription(event, user, headers) {
   const forceRefresh = (event.queryStringParameters || {}).refresh === '1';
   const result = await query(
     `SELECT subscription_plan, subscription_status, stripe_subscription_id,
-            subscription_current_period_end, stripe_customer_id
+            subscription_current_period_end, stripe_customer_id, stripe_price_id
      FROM entities WHERE id = $1`,
     [user.entity_id]
   );
