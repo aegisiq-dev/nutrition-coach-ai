@@ -162,9 +162,10 @@ async function handleUpgradePlan(event, user, headers) {
     }
   }
 
-  // Reset extra seats since plan is changing
+  // Reset extra seats and clear old subscription ID, but KEEP stripe_customer_id
+  // so the webhook can find this entity by customer ID when the new subscription arrives
   await query(
-    `UPDATE entities SET subscription_status = 'none', subscription_plan = NULL, stripe_subscription_id = NULL, extra_seats = 0 WHERE id = $1`,
+    `UPDATE entities SET subscription_status = 'pending', subscription_plan = NULL, stripe_subscription_id = NULL, extra_seats = 0 WHERE id = $1`,
     [user.entity_id]
   );
 
