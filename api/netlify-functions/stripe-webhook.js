@@ -22,6 +22,13 @@ function getStripe() {
   return stripe;
 }
 
+// Seat limits by plan
+const SEAT_LIMITS = {
+  starter: 1,
+  professional: 5,
+  corporate: 25,
+};
+
 exports.handler = async (event) => {
   const headers = {
     'Content-Type': 'application/json',
@@ -40,6 +47,7 @@ exports.handler = async (event) => {
       // Use raw body for signature verification (Netlify provides event.body as raw string)
       stripeEvent = s.webhooks.constructEvent(event.body, sig, STRIPE_WEBHOOK_SECRET);
     } else {
+
       stripeEvent = JSON.parse(event.body);
       console.warn('⚠️ Webhook signature verification skipped (no STRIPE_WEBHOOK_SECRET)');
     }
@@ -79,6 +87,7 @@ exports.handler = async (event) => {
     }
   } catch (err) {
     console.error('Webhook processing error:', err);
+
     return { statusCode: 200, headers, body: JSON.stringify({ received: true, error: err.message }) };
   }
 
@@ -102,7 +111,10 @@ async function findEntityId(subscriptionId, customerId, metadataEntityId) {
   return null;
 }
 
+   
 // ─── checkout.session.completed ───
+
+   
 async function handleCheckoutCompleted(session) {
   if (session.mode !== 'subscription') return;
 
@@ -134,9 +146,21 @@ async function handleCheckoutCompleted(session) {
   console.log(`✅ Checkout completed → entity ${entityId}, plan=${plan}, sub=${subscriptionId}`);
 }
 
+   
 // ─── customer.subscription.created / updated / deleted ───
+   
 async function handleSubscriptionChange(subscription) {
-  const plan = subscription.metadata?.plan || inferPlanFromPriceId(subscription);
+  const currentPriceId = subscription.items?.data?.[0]?.price?.id || null;
+  const plan = inferPlanFromPriceId(subscription);
+  
+  console.log('Subscription update details:', {
+  subscriptionId: subscription.id,
+  customerId: subscription.customer,
+  currentPriceId,
+  inferredPlan: plan,
+  metadataPlan: subscription.metadata?.plan,
+});
+  
   const periodEnd = subscription.current_period_end
     ? new Date(subscription.current_period_end * 1000)
     : null;
@@ -203,7 +227,9 @@ async function handleInvoicePaid(invoice) {
   console.log(`✅ Invoice paid → entity ${match.entityId} marked active (${match.matchedBy})`);
 }
 
+   
 // ─── invoice.payment_failed — mark past_due ───
+   
 async function handlePaymentFailed(invoice) {
   if (!invoice.subscription) return;
 

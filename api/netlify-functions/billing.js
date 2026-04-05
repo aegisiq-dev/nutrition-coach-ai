@@ -83,7 +83,7 @@ async function handleCreateCheckout(event, user, headers) {
   }
   const s = getStripe();
   const body = JSON.parse(event.body || '{}');
-  const { plan, period } = body; // plan: starter|professional|business|corporate, period: monthly|annual
+  const { plan, period } = body; // plan: starter|professional|corporate, period: monthly|annual
 
   const planConfig = PRICE_MAP[plan];
   if (!planConfig) throw new Error('Invalid plan: ' + plan);
@@ -233,10 +233,13 @@ async function handleGetSubscription(event, user, headers) {
   if (e.stripe_customer_id && (forceRefresh || !e.subscription_status || e.subscription_status === 'none')) {
     try {
       const s = getStripe();
+
       const subs = await s.subscriptions.list({ customer: e.stripe_customer_id, status: 'all', limit: 10 });
       const sub = pickPreferredSubscription(subs.data);
 
+	   
       if (sub) {
+
         const plan = sub.metadata?.plan || inferPlanFromSubscription(sub) || 'professional';
         const periodEnd = sub.current_period_end ? new Date(sub.current_period_end * 1000) : null;
 
