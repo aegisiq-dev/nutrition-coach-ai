@@ -194,6 +194,12 @@ async function handleSubscriptionChange(subscription) {
     params.push(subscription.customer);
   }
 
+  // Always store the current price ID
+  if (currentPriceId) {
+    setClauses.push(`stripe_price_id = $${params.length + 1}`);
+    params.push(currentPriceId);
+  }
+
   if (plan) {
     setClauses.push(`subscription_plan = $${params.length + 1}`);
     params.push(plan);
