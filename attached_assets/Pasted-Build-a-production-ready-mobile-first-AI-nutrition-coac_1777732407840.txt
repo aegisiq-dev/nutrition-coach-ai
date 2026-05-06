@@ -1,0 +1,54 @@
+Build a production-ready mobile-first AI nutrition coach app for Pakistani food using Replit.
+
+App name: SehatAI Coach
+
+Primary goals:
+1. Let users log Pakistani meals by text, voice, chat, and photo.
+2. Estimate calories and macros for Pakistani foods and mixed dishes.
+3. Personalize nutrition coaching for city and region, especially Karachi, Lahore, and Islamabad.
+4. Support English, Urdu, and Roman Urdu.
+5. Provide safe, non-medical wellness guidance for weight loss, muscle gain, diabetes-friendly eating, and general health.
+
+Platform and architecture requirements:
+- Frontend: Expo React Native with TypeScript.
+- Backend: Node.js with TypeScript and Fastify.
+- Database: Supabase PostgreSQL with Prisma ORM.
+- Auth: standard email/password plus social-ready architecture; keep auth modular.
+- Storage: object storage abstraction for meal images. (Supabase)
+- AI layer: modular service abstraction so models can be swapped later.
+- Use clean architecture with clear separation between UI, API, domain logic, and data layer.
+- Use environment variables for all secrets on netlify
+- Add a seed script for Pakistani foods and city profiles.
+- Make code organized, maintainable, typed, and production-structured.
+- Create a monorepo with apps/mobile, apps/api, packages/shared, packages/ui, packages/config.
+- Include README with setup, run, seed, test, and deploy instructions.
+
+Core features:
+- User onboarding with goals, city, language, activity level, health flags, and food preferences.
+- Meal logging by text, photo, and quick-add.
+- Pakistani food database with aliases in English, Urdu, and Roman Urdu.
+- AI coach that gives meal feedback and better local alternatives.
+- City customization for Karachi, Lahore, and Islamabad.
+- Camera-based meal recognition pipeline placeholder with mock service interface.
+- Progress dashboard for weight, protein, fruit/vegetable intake, fried food frequency, and sugary drinks.
+- Ramadan mode placeholder in architecture.
+
+Engineering requirements:
+- Use Prisma schema and PostgreSQL migrations.
+- Add DTO validation with Fastify.
+- Add API versioning under /api/v1.
+- Add structured logging.
+- Add unit-test-ready service architecture.
+- Add feature flags table.
+- Add role-based admin support for food database management.
+- Add OpenAPI or Swagger docs for backend endpoints.
+
+UI requirements:
+- Clean modern mobile design.
+- Home, Log Meal, Camera, Coach, Progress, Profile tabs.
+- Editable meal recognition result screen.
+- City-aware onboarding and recommendation cards.
+- Support dark mode.
+
+Please scaffold the complete project structure first, then generate the database schema, backend routes, frontend screens, sample seed data, and TODO markers for model integrations.
+Do not use vendor-locked shortcuts if a standard library is better.
