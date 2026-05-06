@@ -1,0 +1,296 @@
+Starting project at E:\Apps\nutrition-coach-AI-main\artifacts\sehatai-coach
+React Compiler enabled
+Starting Metro Bundler
+Waiting on http://localhost:8081
+Logs for your project will appear below.
+Web node_modules\.pnpm\expo-router@6.0.23_@types+r_950497bba3dbc1f6b1863109f86ef06a\node_modules\expo-router\entry.js ░░░░░░░░░░░░░░░░  1.0% (1/1)
+| 
+| <--- Last few GCs --->
+| 
+| [14684:0000025322CE7000]     3324 ms: Scavenge 5.9 (7.3) -> 5.4 (7.8) MB, pooled: 0 MB, 1.10 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+| [14684:0000025322CE7000]     3359 ms: Scavenge 6.3 (7.8) -> 5.9 (10.3) MB, pooled: 0 MB, 1.32 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+| [14684:0000025322CE7000]     3421 ms: Scavenge 7.8 (10.5) -> 6.8 (11.0) MB, pooled: 0 MB, 1.79 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+| 
+| 
+| <--- JS stacktrace --->
+| 
+| FATAL ERROR: Zone Allocation failed - process out of memory
+| ----- Native stack trace -----
+| 
+| 
+| 
+| #
+| # Fatal process out of memory: Zone
+| #
+| ----- Native stack trace -----
+| 
+|  1: 00007FF6509920AD 
+|  2: 00007FF6508762CF 
+|  3: 00007FF651A416E6 
+|  4: 00007FF651466EA1 
+|  5: 00007FF650F38ECB 
+|  6: 00007FF651FD795D 
+|  7: 00007FF651FD715D 
+|  8: 00007FF651FEA7DD 
+|  9: 00007FF651B5F784 
+| 10: 00007FF651B5934A 
+| 11: 00007FF6513E37E4 
+| 12: 00007FF65139CFFF 
+| 13: 00007FF65166B995 
+| 14: 00007FF650878B59 
+| 15: 00007FF6509F2323 
+| 16: 00007FF65215066E 
+| 17: 00007FFB8FF37374 
+| 18: 00007FFB90E7CC91 
+| 
+| <--- Last few GCs --->
+| 
+| [12544:00000252C2151000]      196 ms: Scavenge 5.9 (7.3) -> 5.4 (7.8) MB, pooled: 0 MB, 1.03 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+| [12544:00000252C2151000]      225 ms: Scavenge 6.3 (7.8) -> 5.9 (8.0) MB, pooled: 0 MB, 1.54 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+| [12544:00000252C2151000]      251 ms: Scavenge 6.7 (8.0) -> 6.3 (8.3) MB, pooled: 0 MB, 2.28 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+| 
+| 
+| <--- JS stacktrace --->
+| 
+| FATAL ERROR: NewSpace::EnsureCurrentCapacity Allocation failed - JavaScript heap out of memory
+| ----- Native stack trace -----
+| 
+| 
+| 
+| #
+| # Fatal process out of memory: Zone
+| #
+| ----- Native stack trace -----
+| 
+| 
+| <--- Last few GCs --->
+| 
+| [20852:00000185BD857000]     4003 ms: Mark-Compact 19.9 (30.8) -> 10.4 (31.0) MB, pooled: 0 MB, 3.21 / 0.00 ms  (+ 0.4 ms in 0 steps since start of marking, biggest step 0.0 ms, walltime since start of marking 27 ms) (average mu = 0.999, current mu = 0.99[20852:00000185BD857000]     4580 ms: Scavenge 19.9 (31.5) -> 13.7 (31.5) MB, pooled: 0 MB, 1.54 / 0.01 ms  (average mu = 0.999, current mu = 0.999) allocation failure; 
+| 
+| 
+| <--- JS stacktrace --->
+| 
+| FATAL ERROR: Zone Allocation failed - process out of memory
+| ----- Native stack trace -----
+| 
+|  1: 00007FF6509920AD 
+|  2: 00007FF6508762CF 
+|  3: 00007FF651A416E6 
+|  4: 00007FF651466EA1 
+|  5: 00007FF650F38ECB 
+|  6: 00007FF650CC58B0 
+|  7: 00007FF651B46ED0 
+|  8: 00007FF651AE88CD 
+|  9: 00007FF651BD7C52 
+| 10: 00007FF651BD52EE 
+| 11: 00007FF651BD455E 
+| 12: 00007FF651BDDF90 
+| 13: 00007FF651BD8448 
+| 14: 00007FF651BD62A5 
+| 15: 00007FF651BD442F 
+| 16: 00007FF651B61708 
+| 17: 00007FF651B58734 
+| 18: 00007FF651B59325 
+| 19: 00007FF6513E37E4 
+| 20: 00007FF65139CFFF 
+| 21: 00007FF65166B995 
+| 22: 00007FF650878B59 
+| 23: 00007FF6509F2323 
+| 24: 00007FF65215066E 
+| 25: 00007FFB8FF37374 
+| 26: 00007FFB90E7CC91 
+Web node_modules\.pnpm\expo-router@6.0.23_@types+r_950497bba3dbc1f6b1863109f86ef06a\node_modules\expo-router\entry.js ▓▓▓▓▓░░░░░░░░░░░ 34.0% ( 7/12)
+| 
+| 
+| #
+| # Fatal process out of memory: Zone
+| #
+| ----- Native stack trace -----
+| 
+|  1: 00007FF6509920AD 
+|  2: 00007FF6508762CF 
+|  3: 00007FF651A416E6 
+|  4: 00007FF651466EA1 
+|  5: 00007FF650F38ECB 
+|  6: 00007FF651BD04C3 
+|  7: 00007FF651BD1FC9 
+|  8: 00007FF651BD0E80 
+|  9: 00007FF651BD06DA 
+| 10: 00007FF651B8E227 
+| 11: 00007FF651B60D61 
+| 12: 00007FF651B8DE0E 
+| 13: 00007FF651B8E5BE 
+| 14: 00007FF651B8E2B2 
+| 15: 00007FF651B629BD 
+| 16: 00007FF651B5E76B 
+| 17: 00007FF651B5934A 
+| 18: 00007FF6513E37E4 
+| 19: 00007FF65139CFFF 
+| 20: 00007FF65166B995 
+| 21: 00007FF650878B59 
+| 22: 00007FF6509F2323 
+| 23: 00007FF65215066E 
+| 24: 00007FFB8FF37374 
+| 25: 00007FFB90E7CC91 
+Web node_modules\.pnpm\expo-router@6.0.23_@types+r_950497bba3dbc1f6b1863109f86ef06a\node_modules\expo-router\entry.js ▓▓▓▓▓▓▓░░░░░░░░░ 44.4% ( 62/102)
+| 
+| 
+| #
+| # Fatal process out of memory: Zone
+| #
+| ----- Native stack trace -----
+| 
+|  1: 00007FF6509920AD 
+|  2: 00007FF6508762CF 
+|  3: 00007FF651A416E6 
+|  4: 00007FF651466EA1 
+|  5: 00007FF650F38ECB 
+|  6: 00007FF651BCFCBA 
+|  7: 00007FF651BCFDBE 
+|  8: 00007FF651B62772 
+|  9: 00007FF651B5E76B 
+| 10: 00007FF651B5934A 
+| 11: 00007FF6513E37E4 
+| 12: 00007FF65139CFFF 
+| 13: 00007FF65166B995 
+| 14: 00007FF650878B59 
+| 15: 00007FF6509F2323 
+| 16: 00007FF65215066E 
+| 17: 00007FFB8FF37374 
+| 18: 00007FFB90E7CC91 
+Web node_modules\.pnpm\expo-router@6.0.23_@types+r_950497bba3dbc1f6b1863109f86ef06a\node_modules\expo-router\entry.js ▓▓▓▓▓▓▓▓▓▓░░░░░░ 63.8% (112/145)
+| 
+| 
+| #
+| # Fatal process out of memory: Zone
+| #
+| ----- Native stack trace -----
+| 
+| 
+| 
+| #
+| # Fatal process out of memory: Zone
+| #
+| ----- Native stack trace -----
+| 
+|  1: 00007FF6509920AD 
+|  2: 00007FF6508762CF 
+|  3: 00007FF651A416E6 
+|  4: 00007FF651466EA1 
+|  5: 00007FF650F38ECB 
+|  6: 00007FF650CCF9A4 
+|  7: 00007FF651FDA6DC 
+|  8: 00007FF651FE1002 
+|  9: 00007FF651FE12A6 
+| 10: 00007FF651FD1BDE 
+| 11: 00007FF651FD18AD 
+| 12: 00007FF651FD0EEE 
+| 13: 00007FF651FEA97B 
+| 14: 00007FF651B5F784 
+| 15: 00007FF651B5934A 
+| 16: 00007FF6513E37E4 
+| 17: 00007FF65139CFFF 
+| 18: 00007FF65166B995 
+| 19: 00007FF650878B59 
+| 20: 00007FF6509F2323 
+| 21: 00007FF65215066E 
+| 22: 00007FFB8FF37374 
+| 23: 00007FFB90E7CC91 
+| 
+| 
+| #
+| # Fatal process out of memory: Zone
+| #
+| ----- Native stack trace -----
+| 
+| 
+| 
+| #
+| # Fatal process out of memory: Zone
+| #
+| ----- Native stack trace -----
+| 
+| 
+| <--- Last few GCs --->
+| 
+| [21240:0000016547F68000]    15236 ms: Scavenge 150.2 (172.4) -> 139.7 (174.6) MB, pooled: 0 MB, 10.16 / 0.05 ms  (average mu = 0.983, current mu = 0.967) task; 
+| [21240:0000016547F68000]    15317 ms: Mark-Compact 142.8 (174.6) -> 25.1 (88.8) MB, pooled: 81 MB, 39.08 / 0.02 ms  (average mu = 0.980, current mu = 0.971) external memory pressure; GC in old space requested
+| 
+| 
+| <--- JS stacktrace --->
+| 
+| FATAL ERROR: Zone Allocation failed - process out of memory
+| ----- Native stack trace -----
+| 
+|  1: 00007FF6509920AD 
+|  2: 00007FF6508762CF 
+|  3: 00007FF651A416E6 
+|  4: 00007FF651466EA1 
+|  5: 00007FF650F38ECB 
+|  6: 00007FF650CC57E6 
+|  7: 00007FF650CDCFE6 
+|  8: 00007FF651EF2B36 
+|  9: 00007FF651EF7A44 
+| 10: 00007FF651EF6156 
+| 11: 00007FF651EF575E 
+| 12: 00007FF651F3A88F 
+| 13: 00007FF651B5F65F 
+| 14: 00007FF651B5934A 
+| 15: 00007FF6513E37E4 
+| 16: 00007FF65139CFFF 
+| 17: 00007FF65166B995 
+| 18: 00007FF650878B59 
+| 19: 00007FF6509F2323 
+| 20: 00007FF65215066E 
+| 21: 00007FFB8FF37374 
+| 22: 00007FFB90E7CC91 
+Web node_modules\.pnpm\expo-router@6.0.23_@types+r_950497bba3dbc1f6b1863109f86ef06a\node_modules\expo-router\entry.js ▓▓▓▓▓▓▓▓▓▓▓▓▓░░░ 83.2% (207/227)
+Web Bundling failed 17047ms node_modules\.pnpm\expo-router@6.0.23_@types+r_950497bba3dbc1f6b1863109f86ef06a\node_modules\expo-router\entry.js (243 modules)
+ ERROR  Error: A jest worker process (pid=14684) was terminated by another process: signal=SIGTERM, exitCode=null. Operating system logs may contain more information on why this occurred.
+    at ChildProcessWorker._onExit (E:\Apps\nutrition-coach-AI-main\node_modules\.pnpm\jest-worker@29.7.0\node_modules\jest-worker\build\workers\ChildProcessWorker.js:370:23)
+    at ChildProcess.emit (node:events:518:28)
+Web node_modules\.pnpm\expo-router@6.0.23_@types+r_950497bba3dbc1f6b1863109f86ef06a\node_modules\expo-router\entry.js ░░░░░░░░░░░░░░░░  0.0% (0/1)
+Web node_modules\.pnpm\expo-router@6.0.23_@types+r_950497bba3dbc1f6b1863109f86ef06a\node_modules\expo-router\entry.js ▓▓▓▓▓▓▓▓▓░░░░░░░ 61.1% (346/448)
+Web node_modules\.pnpm\expo-router@6.0.23_@types+r_950497bba3dbc1f6b1863109f86ef06a\node_modules\expo-router\entry.js ▓▓▓▓▓▓▓▓▓▓░░░░░░ 67.2% (439/547)
+| 
+| 
+| #
+| # Fatal process out of memory: Zone
+| #
+| ----- Native stack trace -----
+| 
+|  1: 00007FF6509920AD 
+|  2: 00007FF6508762CF 
+|  3: 00007FF651A416E6 
+|  4: 00007FF651466EA1 
+|  5: 00007FF650F38ECB 
+|  6: 00007FF651C7F45A 
+|  7: 00007FF651C7FABD 
+|  8: 00007FF651C84DB9 
+|  9: 00007FF651C83A81 
+| 10: 00007FF651B8E227 
+| 11: 00007FF651B60D61 
+| 12: 00007FF651B8DE0E 
+| 13: 00007FF651B8E5BE 
+| 14: 00007FF651B8E2B2 
+| 15: 00007FF651B629BD 
+| 16: 00007FF651B5E76B 
+| 17: 00007FF651B5934A 
+| 18: 00007FF6513E37E4 
+| 19: 00007FF65139CFFF 
+| 20: 00007FF65166B995 
+| 21: 00007FF650878B59 
+| 22: 00007FF6509F2323 
+| 23: 00007FF65215066E 
+| 24: 00007FFB8FF37374 
+| 25: 00007FFB90E7CC91 
+Web node_modules\.pnpm\expo-router@6.0.23_@types+r_950497bba3dbc1f6b1863109f86ef06a\node_modules\expo-router\entry.js ▓▓▓▓▓▓▓▓▓▓░░░░░░ 67.2% (639/821)
+Web node_modules\.pnpm\expo-router@6.0.23_@types+r_950497bba3dbc1f6b1863109f86ef06a\node_modules\expo-router\entry.js ▓▓▓▓▓▓▓▓▓▓▓▓▓░░░ 81.9% (809/894)
+Web node_modules\.pnpm\expo-router@6.0.23_@types+r_950497bba3dbc1f6b1863109f86ef06a\node_modules\expo-router\entry.js ▓▓▓▓▓▓▓▓▓▓▓▓▓▓░░ 90.3% (1034/1129)
+Web node_modules\.pnpm\expo-router@6.0.23_@types+r_950497bba3dbc1f6b1863109f86ef06a\node_modules\expo-router\entry.js ▓▓▓▓▓▓▓▓▓▓▓▓▓▓░░ 90.3% (1132/1230)
+Web node_modules\.pnpm\expo-router@6.0.23_@types+r_950497bba3dbc1f6b1863109f86ef06a\node_modules\expo-router\entry.js ▓▓▓▓▓▓▓▓▓▓▓▓▓▓░░ 92.9% (1245/1292)
+Web Bundled 27546ms node_modules\.pnpm\expo-router@6.0.23_@types+r_950497bba3dbc1f6b1863109f86ef06a\node_modules\expo-router\entry.js (1429 modules)
+ LOG  [web] Logs will appear in the browser console
+Web node_modules\.pnpm\expo-router@6.0.23_@types+r_950497bba3dbc1f6b1863109f86ef06a\node_modules\expo-router\entry.js ░░░░░░░░░░░░░░░░  0.0% (0/1)
+Web Bundled 175ms node_modules\.pnpm\expo-router@6.0.23_@types+r_950497bba3dbc1f6b1863109f86ef06a\node_modules\expo-router\entry.js (1 module)
+ LOG  [web] Logs will appear in the browser console
