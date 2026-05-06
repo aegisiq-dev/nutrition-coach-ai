@@ -1,0 +1,1 @@
+{"version":3,"file":"mealFeedbackResponse.d.ts","sourceRoot":"","sources":["../../../src/generated/types/mealFeedbackResponse.ts"],"names":[],"mappings":"AAAA;;;;;;GAMG;AACH,OAAO,KAAK,EAAE,QAAQ,EAAE,MAAM,YAAY,CAAC;AAE3C,MAAM,WAAW,oBAAoB;IACnC,QAAQ,EAAE,MAAM,CAAC;IACjB;;;OAGG;IACH,WAAW,EAAE,MAAM,CAAC;IACpB,WAAW,EAAE,MAAM,EAAE,CAAC;IACtB,YAAY,EAAE,QAAQ,EAAE,CAAC;CAC1B"}
