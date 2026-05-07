@@ -5,7 +5,7 @@
   "scripts": {
     "preinstall": "sh -c 'rm -f package-lock.json yarn.lock; case \"$npm_config_user_agent\" in pnpm/*) ;; *) echo \"Use pnpm instead\" >&2; exit 1 ;; esac'",
     "build": "pnpm run typecheck && pnpm -r --if-present run build",
-    "build:dev": "echo 'no-op (Expo monorepo; see README)'",
+    "build:dev": "mkdir -p dist && cp scripts/lovable-preview.mjs dist/index.html.js && echo '<!doctype html><meta charset=utf-8><title>SehatAI Coach</title><body style=\"font:15px sans-serif;padding:32px\"><h1>SehatAI Coach (Expo)</h1><p>This is an Expo/React Native monorepo. Run <code>pnpm dev:api</code> and <code>pnpm dev:app</code> locally or on Replit. See README.</p>' > dist/index.html",
     "typecheck:libs": "tsc --build",
     "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck",
     "dev": "node scripts/lovable-preview.mjs",
