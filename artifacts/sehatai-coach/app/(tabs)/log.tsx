@@ -36,8 +36,11 @@ export default function LogMealScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const qc = useQueryClient();
-
-  const topPad = Platform.OS === "web" ? 67 : insets.top;
+  const params = useLocalSearchParams<{ mealType?: string }>();
+  const initialMealType =
+    params.mealType && ["breakfast", "lunch", "dinner", "snack"].includes(params.mealType)
+      ? params.mealType
+      : "lunch";
   const bottomPad = Platform.OS === "web" ? 34 + 84 : insets.bottom + 60;
 
   const [mealType, setMealType] = useState<string>("lunch");
