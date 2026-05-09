@@ -41,9 +41,10 @@ export default function LogMealScreen() {
     params.mealType && ["breakfast", "lunch", "dinner", "snack"].includes(params.mealType)
       ? params.mealType
       : "lunch";
+  const topPad = Platform.OS === "web" ? 67 : insets.top;
   const bottomPad = Platform.OS === "web" ? 34 + 84 : insets.bottom + 60;
 
-  const [mealType, setMealType] = useState<string>("lunch");
+  const [mealType, setMealType] = useState<string>(initialMealType);
   const [text, setDescription] = useState("");
   const [items, setItems] = useState<RecognizedItem[]>([]);
   const [analyzed, setAnalyzed] = useState(false);
