@@ -6,6 +6,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { useLocalSearchParams } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useAnalyzeMeal, useLogMeal,
@@ -35,11 +36,15 @@ export default function LogMealScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const qc = useQueryClient();
-
+  const params = useLocalSearchParams<{ mealType?: string }>();
+  const initialMealType =
+    params.mealType && ["breakfast", "lunch", "dinner", "snack"].includes(params.mealType)
+      ? params.mealType
+      : "lunch";
   const topPad = Platform.OS === "web" ? 67 : insets.top;
   const bottomPad = Platform.OS === "web" ? 34 + 84 : insets.bottom + 60;
 
-  const [mealType, setMealType] = useState<string>("lunch");
+  const [mealType, setMealType] = useState<string>(initialMealType);
   const [text, setDescription] = useState("");
   const [items, setItems] = useState<RecognizedItem[]>([]);
   const [analyzed, setAnalyzed] = useState(false);
