@@ -16,26 +16,9 @@ import type {
   MealType,
   PlannedMeal,
   ProgressOverview,
-  UserProfile,
 } from "@/models";
 
 export const SAMPLE_CALORIE_TARGET = 2000;
-
-export const sampleProfile: UserProfile = {
-  name: "Ayesha Khan",
-  age: 29,
-  heightCm: 162,
-  weightKg: 76.5,
-  targetWeightKg: 72,
-  dailyCalorieTarget: SAMPLE_CALORIE_TARGET,
-  goal: "lose",
-  activityLevel: "light",
-  dietaryPreference: "halal",
-  allergies: ["Nuts"],
-  healthConsiderations: [],
-  weightUnit: "kg",
-  notifications: { mealReminders: true, waterReminders: false, weeklySummary: true, coachTips: false },
-};
 
 const catalogFood = (
   id: string,

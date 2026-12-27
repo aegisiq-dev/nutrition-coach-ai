@@ -1,27 +1,19 @@
 import { samplePlanAlternatives } from "@/data/sample";
 import type { DayPlan, PlannedMeal, Sourced } from "@/models";
 
-import { isSupabaseConfigured } from "./config";
-import { NotConnectedError } from "./errors";
 import { sampleSession } from "./sampleSession";
 
-function requireDemoMode() {
-  if (isSupabaseConfigured) throw new NotConnectedError("Your diet plan");
-}
-
+/** The plan is not stored in the backend yet: this is the labelled demonstration plan. */
 export const planService = {
   async getWeekPlan(): Promise<Sourced<DayPlan[]>> {
-    requireDemoMode();
     return { data: sampleSession.getPlan(), source: "sample" };
   },
 
   async getAlternatives(meal: PlannedMeal): Promise<Sourced<Omit<PlannedMeal, "id">[]>> {
-    requireDemoMode();
     return { data: samplePlanAlternatives(meal.type, meal.title), source: "sample" };
   },
 
   async replaceMeal(mealId: string, replacement: Omit<PlannedMeal, "id">): Promise<void> {
-    requireDemoMode();
     sampleSession.setPlan(
       sampleSession.getPlan().map((day) => ({
         ...day,

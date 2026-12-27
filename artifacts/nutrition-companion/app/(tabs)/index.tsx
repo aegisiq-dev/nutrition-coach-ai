@@ -24,19 +24,19 @@ import {
   Screen,
   SectionHeader,
 } from "@/components/ui";
+import { useProfile } from "@/hooks/account";
 import { useDaySummary, useRecentMeals } from "@/hooks/queries";
 import { formatLongDate, greetingFor, toDateKey } from "@/lib/date";
 import { buildInsights, consumedMacros } from "@/lib/nutrition";
 import { errorMessage } from "@/services/errors";
 import { DAILY_WATER_GLASSES, useHydrationStore } from "@/store/useHydrationStore";
-import { useProfileStore } from "@/store/useProfileStore";
 import { spacing } from "@/theme";
 
 export default function HomeScreen() {
   const router = useRouter();
   const now = useMemo(() => new Date(), []);
   const dateKey = toDateKey(now);
-  const name = useProfileStore((s) => s.profile.name);
+  const name = useProfile().profile.name;
   const day = useDaySummary(dateKey);
   const recent = useRecentMeals(3);
   const glasses = useHydrationStore((s) => s.glassesByDate[dateKey] ?? 0);

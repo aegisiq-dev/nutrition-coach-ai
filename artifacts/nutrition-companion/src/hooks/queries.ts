@@ -6,7 +6,8 @@ import type { DaySummary, MealDraft, PlannedMeal } from "@/models";
 import { nutritionService } from "@/services/nutritionService";
 import { planService } from "@/services/planService";
 import { progressService } from "@/services/progressService";
-import { useProfileStore } from "@/store/useProfileStore";
+
+import { useProfile } from "./account";
 
 export const queryKeys = {
   meals: ["meals"] as const,
@@ -21,7 +22,7 @@ export const queryKeys = {
 
 /** Calorie and macro targets from the profile's daily calorie target. */
 export function useDailyTargets() {
-  const calories = useProfileStore((s) => s.profile.dailyCalorieTarget);
+  const calories = useProfile().profile.dailyCalorieTarget;
   return useMemo(() => macroTargetsFromCalories(calories), [calories]);
 }
 

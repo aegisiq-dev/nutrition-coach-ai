@@ -1,106 +1,63 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
 
-import { Button, Screen, StackHeader, TextField } from "@/components/ui";
-import { convertWeight, weightToKg } from "@/lib/format";
-import { useProfileStore } from "@/store/useProfileStore";
-import { spacing } from "@/theme";
+import { BodyFields, FoodListFields, MealTimeFields, PersonalFields } from "@/components/profile";
+import { Button, Notice, Screen, SectionHeader, StackHeader, TextField } from "@/components/ui";
+import { useProfile } from "@/hooks/account";
+import { accountToForm, formToChanges, validateSections, type FormErrors, type ProfileForm } from "@/lib/profile";
+import { errorMessage } from "@/services/errors";
 
-type Field = "name" | "age" | "height" | "weight" | "targetWeight" | "calories";
-
-const parse = (text: string) => Number(text.replace(",", "."));
+/** Goal, activity, routine and the diet choices are edited as chips on the Profile tab. */
+const SECTIONS = ["personal", "body", "calories", "lifestyle", "diet"] as const;
 
 export default function EditProfileScreen() {
   const router = useRouter();
-  const profile = useProfileStore((s) => s.profile);
-  const update = useProfileStore((s) => s.update);
+  const { profile, save } = useProfile();
   const unit = profile.weightUnit;
 
-  const [values, setValues] = useState<Record<Field, string>>({
-    name: profile.name,
-    age: String(profile.age),
-    height: String(profile.heightCm),
-    weight: convertWeight(profile.weightKg, unit).toFixed(1),
-    targetWeight: convertWeight(profile.targetWeightKg, unit).toFixed(1),
-    calories: String(profile.dailyCalorieTarget),
-  });
-  const [submitted, setSubmitted] = useState(false);
-  const set = (field: Field) => (text: string) => setValues((current) => ({ ...current, [field]: text }));
+  const [form, setForm] = useState<ProfileForm>(() => accountToForm(profile, unit));
+  const [errors, setErrors] = useState<FormErrors>({});
+  const onChange = (changes: Partial<ProfileForm>) => setForm((current) => ({ ...current, ...changes }));
 
-  const minWeight = unit === "kg" ? 25 : 55;
-  const maxWeight = unit === "kg" ? 300 : 660;
-  const inRange = (text: string, min: number, max: number) => {
-    const n = parse(text);
-    return Number.isFinite(n) && n >= min && n <= max;
+  const submit = async () => {
+    const problems = validateSections(form, SECTIONS, unit);
+    setErrors(problems);
+    if (Object.keys(problems).length > 0) return;
+    try {
+      await save.mutateAsync(formToChanges(form, SECTIONS, unit));
+      if (router.canGoBack()) router.back();
+      else router.replace("/profile");
+    } catch {
+      // The message is shown from save.error below.
+    }
   };
-  const errors: Partial<Record<Field, string>> = {
-    name: values.name.trim() ? undefined : "Enter a name",
-    age: inRange(values.age, 13, 110) ? undefined : "Enter an age between 13 and 110",
-    height: inRange(values.height, 100, 250) ? undefined : "Enter a height between 100 and 250 cm",
-    weight: inRange(values.weight, minWeight, maxWeight) ? undefined : `Enter a weight between ${minWeight} and ${maxWeight} ${unit}`,
-    targetWeight: inRange(values.targetWeight, minWeight, maxWeight)
-      ? undefined
-      : `Enter a weight between ${minWeight} and ${maxWeight} ${unit}`,
-    calories: inRange(values.calories, 1000, 5000) ? undefined : "Enter a target between 1,000 and 5,000 kcal",
-  };
-  const shown = (field: Field) => (submitted ? errors[field] : undefined);
 
-  const save = () => {
-    setSubmitted(true);
-    if (Object.values(errors).some(Boolean)) return;
-    update({
-      name: values.name.trim(),
-      age: Math.round(parse(values.age)),
-      heightCm: Math.round(parse(values.height)),
-      weightKg: weightToKg(parse(values.weight), unit),
-      targetWeightKg: weightToKg(parse(values.targetWeight), unit),
-      dailyCalorieTarget: Math.round(parse(values.calories)),
-    });
-    if (router.canGoBack()) router.back();
-    else router.replace("/profile");
-  };
+  const invalid = Object.keys(errors).length > 0;
 
   return (
     <Screen header={<StackHeader title="Edit profile" />}>
-      <TextField label="Name" value={values.name} onChangeText={set("name")} error={shown("name")} autoCapitalize="words" returnKeyType="next" />
-      <View style={styles.row}>
-        <View style={styles.flex}>
-          <TextField label="Age" value={values.age} onChangeText={set("age")} error={shown("age")} keyboardType="number-pad" suffix="years" />
-        </View>
-        <View style={styles.flex}>
-          <TextField label="Height" value={values.height} onChangeText={set("height")} error={shown("height")} keyboardType="number-pad" suffix="cm" />
-        </View>
-      </View>
-      <View style={styles.row}>
-        <View style={styles.flex}>
-          <TextField label="Weight" value={values.weight} onChangeText={set("weight")} error={shown("weight")} keyboardType="decimal-pad" suffix={unit} />
-        </View>
-        <View style={styles.flex}>
-          <TextField
-            label="Target weight"
-            value={values.targetWeight}
-            onChangeText={set("targetWeight")}
-            error={shown("targetWeight")}
-            keyboardType="decimal-pad"
-            suffix={unit}
-          />
-        </View>
-      </View>
+      <SectionHeader title="Personal information" />
+      <PersonalFields form={form} onChange={onChange} errors={errors} />
+
+      <SectionHeader title="Measurements" />
+      <BodyFields form={form} onChange={onChange} errors={errors} unit={unit} />
       <TextField
         label="Daily calorie target"
-        value={values.calories}
-        onChangeText={set("calories")}
-        error={shown("calories")}
+        value={form.calories}
+        onChangeText={(calories) => onChange({ calories })}
+        error={errors.calories}
         keyboardType="number-pad"
         suffix="kcal"
+        maxLength={4}
       />
-      <Button label="Save" icon="check" onPress={save} />
+
+      <SectionHeader title="Meals" />
+      <MealTimeFields form={form} onChange={onChange} errors={errors} />
+      <FoodListFields form={form} onChange={onChange} errors={errors} />
+
+      {invalid ? <Notice tone="danger" message="Check the highlighted fields above." /> : null}
+      {save.isError ? <Notice tone="danger" message={errorMessage(save.error)} /> : null}
+      <Button label="Save" icon="check" onPress={submit} loading={save.isPending} />
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  row: { flexDirection: "row", gap: spacing.md },
-  flex: { flex: 1 },
-});

@@ -8,6 +8,18 @@ SRC="$(cd "$(dirname "$0")/.." && pwd)/artifacts/nutrition-companion"
 WORK=/tmp/nc-build
 OUT=/tmp/nc-web
 
+# The backend's public address and key are in the repository's .env under their
+# web names; the app reads them as EXPO_PUBLIC_*. Both are safe to ship.
+ROOT_ENV="$SRC/../../.env"
+if [ -f "$ROOT_ENV" ]; then
+  set -a
+  # shellcheck disable=SC1090
+  . "$ROOT_ENV"
+  set +a
+  export EXPO_PUBLIC_SUPABASE_URL="${VITE_SUPABASE_URL:-}"
+  export EXPO_PUBLIC_SUPABASE_ANON_KEY="${VITE_SUPABASE_PUBLISHABLE_KEY:-}"
+fi
+
 mkdir -p "$WORK"
 # Refresh sources without touching the installed node_modules.
 find "$WORK" -mindepth 1 -maxdepth 1 ! -name node_modules ! -name bun.lock -exec rm -rf {} +

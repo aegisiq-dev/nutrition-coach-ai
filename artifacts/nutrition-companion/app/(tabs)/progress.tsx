@@ -12,13 +12,13 @@ import {
   SampleDataBadge,
   Screen,
 } from "@/components/ui";
+import { useProfile } from "@/hooks/account";
 import { useDailyTargets, useProgressOverview } from "@/hooks/queries";
 import { formatShortDate, fromDateKey } from "@/lib/date";
 import { convertWeight, formatNumber, formatWeight } from "@/lib/format";
 import { goalCompletion } from "@/lib/nutrition";
 import type { ProgressOverview, WeightUnit } from "@/models";
 import { errorMessage } from "@/services/errors";
-import { useProfileStore } from "@/store/useProfileStore";
 import { colors, spacing } from "@/theme";
 
 export default function ProgressScreen() {
@@ -53,8 +53,7 @@ function signed(value: number, unit: WeightUnit): string {
 }
 
 function ProgressContent({ overview }: { overview: ProgressOverview }) {
-  const unit = useProfileStore((s) => s.profile.weightUnit);
-  const targetKg = useProfileStore((s) => s.profile.targetWeightKg);
+  const { weightUnit: unit, targetWeightKg: targetKg } = useProfile().profile;
   const targets = useDailyTargets();
 
   const startKg = overview.weights[0].weightKg;
