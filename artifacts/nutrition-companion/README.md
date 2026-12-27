@@ -73,8 +73,10 @@ your own server, reached through `EXPO_PUBLIC_API_BASE_URL`.
   `ai_messages`, `coaching_insights`. Row-level security limits every row to
   its owner. Units: kcal, grams, mg sodium, kg, cm, ml.
 - `food_items` is the shared reference list: any signed-in person reads it,
-  only accounts with the `admin` role in `user_roles` change it. It is empty
-  until a real nutrition source is loaded; no admin exists yet.
+  only accounts with the `admin` role in `user_roles` change it. Its 59
+  starting foods (all labelled estimated) were loaded straight into the database,
+  which preview and the published app share; they are not in a migration, so a
+  brand-new database would start with an empty catalog. No admin exists yet.
 - Calories eaten per day are not stored: the `daily_nutrition_totals` view adds
   them up from the meals.
 - Meal photos go to the private `meal-photos` bucket under `<user id>/…`.
