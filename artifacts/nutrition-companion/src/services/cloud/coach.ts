@@ -1,5 +1,5 @@
 import type { Tables } from "../database.types";
-import { db, unwrap } from "./shared";
+import { db, done, one, rows } from "./shared";
 
 export type ConversationRow = Tables<"ai_conversations">;
 export type MessageRow = Tables<"ai_messages">;
@@ -11,7 +11,7 @@ export type InsightRow = Tables<"coaching_insights">;
  */
 export const coachRecords = {
   async listConversations(userId: string, limit = 30): Promise<ConversationRow[]> {
-    return unwrap(
+    return rows(
       await db()
         .from("ai_conversations")
         .select("*")
@@ -23,25 +23,25 @@ export const coachRecords = {
   },
 
   async startConversation(userId: string, title?: string): Promise<ConversationRow> {
-    return unwrap(
+    return one(
       await db().from("ai_conversations").insert({ user_id: userId, title: title ?? null }).select("*").single(),
       "Starting the conversation",
     );
   },
 
   async deleteConversation(conversationId: string): Promise<void> {
-    unwrap(await db().from("ai_conversations").delete().eq("id", conversationId), "Deleting the conversation");
+    done(await db().from("ai_conversations").delete().eq("id", conversationId), "Deleting the conversation");
   },
 
   async listMessages(conversationId: string, limit = 200): Promise<MessageRow[]> {
-    return unwrap(
+    return rows(
       await db().from("ai_messages").select("*").eq("conversation_id", conversationId).order("created_at").limit(limit),
       "Loading messages",
     );
   },
 
   async sendUserMessage(conversationId: string, content: string): Promise<MessageRow> {
-    return unwrap(
+    return one(
       await db()
         .from("ai_messages")
         .insert({ conversation_id: conversationId, role: "user", content: content.trim().slice(0, 8000) })
@@ -52,7 +52,7 @@ export const coachRecords = {
   },
 
   async listInsights(userId: string, limit = 20): Promise<InsightRow[]> {
-    return unwrap(
+    return rows(
       await db()
         .from("coaching_insights")
         .select("*")
@@ -65,11 +65,11 @@ export const coachRecords = {
   },
 
   async markInsightRead(insightId: string): Promise<void> {
-    unwrap(await db().from("coaching_insights").update({ is_read: true }).eq("id", insightId), "Updating the insight");
+    done(await db().from("coaching_insights").update({ is_read: true }).eq("id", insightId), "Updating the insight");
   },
 
   async dismissInsight(insightId: string): Promise<void> {
-    unwrap(
+    done(
       await db().from("coaching_insights").update({ dismissed_at: new Date().toISOString() }).eq("id", insightId),
       "Dismissing the insight",
     );

@@ -1,5 +1,5 @@
 import type { Tables } from "../database.types";
-import { db, unwrap } from "./shared";
+import { db, done, rows } from "./shared";
 
 export type MealPhotoRow = Tables<"meal_photos">;
 
@@ -36,11 +36,11 @@ export const mealPhotoRecords = {
   },
 
   async listForMeal(mealId: string): Promise<MealPhotoRow[]> {
-    return unwrap(await db().from("meal_photos").select("*").eq("meal_id", mealId).order("created_at"), "Loading photos");
+    return rows(await db().from("meal_photos").select("*").eq("meal_id", mealId).order("created_at"), "Loading photos");
   },
 
   async attachToMeal(photoId: string, mealId: string): Promise<void> {
-    unwrap(await db().from("meal_photos").update({ meal_id: mealId }).eq("id", photoId), "Attaching the photo");
+    done(await db().from("meal_photos").update({ meal_id: mealId }).eq("id", photoId), "Attaching the photo");
   },
 
   /** A link to the private file that works for a limited time. */
@@ -53,6 +53,6 @@ export const mealPhotoRecords = {
   async remove(photo: Pick<MealPhotoRow, "id" | "storage_path">): Promise<void> {
     const removed = await db().storage.from(MEAL_PHOTO_BUCKET).remove([photo.storage_path]);
     if (removed.error) throw new Error(`Deleting the photo failed. ${removed.error.message}`);
-    unwrap(await db().from("meal_photos").delete().eq("id", photo.id), "Deleting the photo");
+    done(await db().from("meal_photos").delete().eq("id", photo.id), "Deleting the photo");
   },
 };

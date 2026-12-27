@@ -1,5 +1,5 @@
 import type { Tables, TablesInsert, TablesUpdate } from "../database.types";
-import { db, unwrap } from "./shared";
+import { db, done, maybe, one, rows } from "./shared";
 
 export type MealItemRow = Tables<"meal_items">;
 export type MealRow = Tables<"meals"> & { meal_items: MealItemRow[] };
@@ -11,26 +11,26 @@ const WITH_ITEMS = "*, meal_items(*)";
 
 export const mealRecords = {
   async listForDate(userId: string, localDate: string): Promise<MealRow[]> {
-    return unwrap(
+    return rows(
       await db().from("meals").select(WITH_ITEMS).eq("user_id", userId).eq("local_date", localDate).order("eaten_at"),
       "Loading the day's meals",
     );
   },
 
   async listRecent(userId: string, limit: number): Promise<MealRow[]> {
-    return unwrap(
+    return rows(
       await db().from("meals").select(WITH_ITEMS).eq("user_id", userId).order("eaten_at", { ascending: false }).limit(limit),
       "Loading recent meals",
     );
   },
 
   async get(mealId: string): Promise<MealRow | null> {
-    return unwrap(await db().from("meals").select(WITH_ITEMS).eq("id", mealId).maybeSingle(), "Loading the meal");
+    return maybe(await db().from("meals").select(WITH_ITEMS).eq("id", mealId).maybeSingle(), "Loading the meal");
   },
 
   /** Saves the meal and its foods; if the foods cannot be saved the empty meal is removed again. */
   async create(userId: string, meal: NewMeal, items: NewMealItem[]): Promise<string> {
-    const created = unwrap(
+    const created = one(
       await db().from("meals").insert({ ...meal, user_id: userId }).select("id").single(),
       "Saving the meal",
     );
@@ -44,24 +44,24 @@ export const mealRecords = {
   },
 
   async update(mealId: string, changes: Omit<TablesUpdate<"meals">, "user_id" | "id">): Promise<void> {
-    unwrap(await db().from("meals").update(changes).eq("id", mealId), "Updating the meal");
+    done(await db().from("meals").update(changes).eq("id", mealId), "Updating the meal");
   },
 
   async replaceItems(mealId: string, items: NewMealItem[]): Promise<void> {
-    unwrap(await db().from("meal_items").delete().eq("meal_id", mealId), "Updating the meal's foods");
+    done(await db().from("meal_items").delete().eq("meal_id", mealId), "Updating the meal's foods");
     if (items.length === 0) return;
-    const rows = items.map((item, position) => ({ ...item, meal_id: mealId, position }));
-    unwrap(await db().from("meal_items").insert(rows), "Saving the meal's foods");
+    const records = items.map((item, position) => ({ ...item, meal_id: mealId, position }));
+    done(await db().from("meal_items").insert(records), "Saving the meal's foods");
   },
 
   /** Its foods and photo records go with it. */
   async remove(mealId: string): Promise<void> {
-    unwrap(await db().from("meals").delete().eq("id", mealId), "Deleting the meal");
+    done(await db().from("meals").delete().eq("id", mealId), "Deleting the meal");
   },
 
   /** Calories and macros eaten per day, added up by the database. Dates are local YYYY-MM-DD, inclusive. */
   async dailyTotals(userId: string, from: string, to: string): Promise<DailyTotalsRow[]> {
-    return unwrap(
+    return rows(
       await db()
         .from("daily_nutrition_totals")
         .select("*")

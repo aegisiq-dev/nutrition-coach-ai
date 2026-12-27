@@ -1,5 +1,5 @@
 import type { Tables } from "../database.types";
-import { db, escapeLike, unwrap } from "./shared";
+import { db, escapeLike, maybe, rows } from "./shared";
 
 export type FoodRow = Tables<"food_items">;
 
@@ -9,10 +9,10 @@ export const foodRecords = {
     let request = db().from("food_items").select("*").eq("is_active", true).order("name").limit(limit);
     const text = query.trim().slice(0, 60);
     if (text) request = request.ilike("name", `%${escapeLike(text)}%`);
-    return unwrap(await request, "Searching foods");
+    return rows(await request, "Searching foods");
   },
 
   async get(id: string): Promise<FoodRow | null> {
-    return unwrap(await db().from("food_items").select("*").eq("id", id).maybeSingle(), "Loading the food");
+    return maybe(await db().from("food_items").select("*").eq("id", id).maybeSingle(), "Loading the food");
   },
 };

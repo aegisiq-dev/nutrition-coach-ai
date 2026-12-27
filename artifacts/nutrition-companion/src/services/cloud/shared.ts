@@ -2,10 +2,34 @@ import { requireClient } from "../supabase";
 
 export const db = () => requireClient("Your saved data");
 
-/** Throws a readable error, or returns the data. */
-export function unwrap<T>(result: { data: T | null; error: { message: string } | null }, what: string): T {
-  if (result.error) throw new Error(`${what} failed. ${result.error.message}`);
-  return result.data as T;
+type Result<T> = { data: T; error: { message: string } | null };
+
+const check = (error: { message: string } | null, what: string) => {
+  if (error) throw new Error(`${what} failed. ${error.message}`);
+};
+
+/** A list query: the rows, or a readable error. */
+export function rows<T>(result: Result<T[] | null>, what: string): T[] {
+  check(result.error, what);
+  return result.data ?? [];
+}
+
+/** A query that must return exactly one row. */
+export function one<T>(result: Result<T | null>, what: string): T {
+  check(result.error, what);
+  if (result.data === null) throw new Error(`${what} failed. Nothing was returned.`);
+  return result.data;
+}
+
+/** A query for a row that may not exist. */
+export function maybe<T>(result: Result<T | null>, what: string): T | null {
+  check(result.error, what);
+  return result.data;
+}
+
+/** A change that returns nothing. */
+export function done(result: { error: { message: string } | null }, what: string): void {
+  check(result.error, what);
 }
 
 /** Escapes the wildcard characters of a LIKE pattern, so user text is matched literally. */
