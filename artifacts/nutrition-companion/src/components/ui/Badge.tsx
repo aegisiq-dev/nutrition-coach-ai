@@ -1,7 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import { StyleSheet, View } from "react-native";
 
-import { colors, radius, spacing } from "@/theme";
+import { colors, fonts, radius, spacing } from "@/theme";
 
 import { AppText } from "./AppText";
 
@@ -31,9 +31,9 @@ export function Badge({ label, tone = "mint", icon }: BadgeProps) {
   );
 }
 
-/** Shown wherever a screen is rendering bundled sample data instead of the user's own. */
-export function SampleDataBadge() {
-  return <Badge label="Sample data" tone="warning" icon="info" />;
+/** Shown wherever a screen is rendering bundled demonstration data instead of the user's own. */
+export function SampleDataBadge({ label = "Demo data" }: { label?: string }) {
+  return <Badge label={label} tone="warning" icon="info" />;
 }
 
 const styles = StyleSheet.create({
@@ -46,5 +46,5 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
     borderRadius: radius.pill,
   },
-  text: { fontFamily: "Inter_500Medium" },
+  text: { fontFamily: fonts.bodyMedium },
 });

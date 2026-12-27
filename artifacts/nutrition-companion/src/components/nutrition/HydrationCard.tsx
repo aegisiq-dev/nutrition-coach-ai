@@ -28,6 +28,7 @@ export function HydrationCard({ glasses, goal, onChange }: HydrationCardProps) {
             <Pressable
               key={i}
               onPress={() => onChange(filled && i === glasses - 1 ? i : i + 1)}
+              hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
               accessibilityRole="button"
               accessibilityLabel={`Set water to ${i + 1} glasses`}
               accessibilityState={{ selected: filled }}

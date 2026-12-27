@@ -17,7 +17,9 @@ export const colors = {
   textSubtle: "#9AA19C",
   onPrimary: "#FFFFFF",
   onPrimaryMuted: "rgba(255,255,255,0.72)",
-  onPrimarySurface: "rgba(255,255,255,0.12)",
+  onPrimarySurface: "rgba(255,255,255,0.14)",
+  onPrimaryTrack: "rgba(255,255,255,0.18)",
+  scrim: "rgba(20,54,40,0.45)",
 
   protein: "#1F4D3A",
   carbs: "#D9A441",

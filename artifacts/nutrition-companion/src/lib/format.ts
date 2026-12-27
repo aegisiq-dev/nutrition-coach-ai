@@ -13,3 +13,7 @@ export function convertWeight(weightKg: number, unit: WeightUnit): number {
 export function formatWeight(weightKg: number, unit: WeightUnit): string {
   return `${convertWeight(weightKg, unit).toFixed(1)} ${unit}`;
 }
+
+export function weightToKg(value: number, unit: WeightUnit): number {
+  return unit === "kg" ? value : value / LB_PER_KG;
+}

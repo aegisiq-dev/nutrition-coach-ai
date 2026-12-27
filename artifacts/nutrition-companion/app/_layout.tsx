@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import { colors, fonts } from "@/theme";
+import { colors } from "@/theme";
 
 export { ErrorBoundary } from "expo-router";
 
@@ -46,18 +46,11 @@ export default function RootLayout() {
             }}
           >
             <Stack.Screen name="(tabs)" />
-            <Stack.Screen
-              name="log-meal"
-              options={{
-                presentation: "modal",
-                headerShown: true,
-                title: "Log a meal",
-                headerTintColor: colors.forest,
-                headerTitleStyle: { fontFamily: fonts.bodySemiBold, color: colors.text },
-                headerStyle: { backgroundColor: colors.background },
-                headerShadowVisible: false,
-              }}
-            />
+            <Stack.Screen name="log-meal" options={{ presentation: "modal" }} />
+            <Stack.Screen name="meal/[id]" />
+            <Stack.Screen name="scan" options={{ presentation: "modal" }} />
+            <Stack.Screen name="coach" />
+            <Stack.Screen name="edit-profile" />
           </Stack>
         </QueryClientProvider>
       </SafeAreaProvider>

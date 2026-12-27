@@ -1,59 +1,77 @@
 import { StyleSheet, View } from "react-native";
 
-import { AppText, Card } from "@/components/ui";
+import { AppText, Card, IconButton } from "@/components/ui";
 import { formatTime } from "@/lib/date";
 import { formatNumber } from "@/lib/format";
-import { mealMacros } from "@/lib/nutrition";
-import { MEAL_LABELS, type MealEntry } from "@/models";
+import { itemMacros, mealMacros } from "@/lib/nutrition";
+import type { MealEntry } from "@/models";
 import { colors, spacing } from "@/theme";
 
-import { MealTypeIcon } from "./MealTypeIcon";
+import { FoodImage } from "./FoodImage";
+import { MacroLine } from "./MacroLine";
+import { mealTitle } from "./MealSummaryRow";
 
-export function MealCard({ meal }: { meal: MealEntry }) {
+interface MealCardProps {
+  meal: MealEntry;
+  onEdit: () => void;
+  onDelete: () => void;
+}
+
+/** A logged meal in full: photo, foods and portions, calories, macros, edit and delete. */
+export function MealCard({ meal, onEdit, onDelete }: MealCardProps) {
   const totals = mealMacros(meal);
+  const title = mealTitle(meal);
   return (
     <Card style={styles.card}>
       <View style={styles.header}>
-        <MealTypeIcon type={meal.type} />
+        <FoodImage image={meal.items[0]?.image ?? "roti"} label={title} size={72} />
         <View style={styles.flex}>
-          <AppText variant="heading">{MEAL_LABELS[meal.type]}</AppText>
+          <AppText variant="heading" numberOfLines={2}>
+            {title}
+          </AppText>
           <AppText variant="caption" color="textMuted">
             {formatTime(meal.loggedAt)}
           </AppText>
+          <AppText variant="bodyMedium" color="forest" style={styles.calories}>
+            {formatNumber(totals.calories)} kcal
+          </AppText>
         </View>
-        <AppText variant="heading" color="forest">
-          {formatNumber(totals.calories)} kcal
-        </AppText>
       </View>
 
       <View style={styles.items}>
         {meal.items.map((item) => (
           <View key={item.id} style={styles.item}>
-            <View style={styles.flex}>
-              <AppText variant="bodyMedium">{item.name}</AppText>
+            <AppText variant="label" style={styles.flex} numberOfLines={1}>
+              {item.quantity} × {item.name}
               <AppText variant="caption" color="textMuted">
+                {"  "}
                 {item.serving}
               </AppText>
-            </View>
-            <AppText variant="label" color="textMuted">
-              {formatNumber(item.macros.calories)} kcal
+            </AppText>
+            <AppText variant="caption" color="textMuted">
+              {formatNumber(itemMacros(item).calories)} kcal
             </AppText>
           </View>
         ))}
       </View>
 
-      <AppText variant="caption" color="textMuted">
-        Protein {formatNumber(totals.proteinG)} g · Carbs {formatNumber(totals.carbsG)} g · Fat{" "}
-        {formatNumber(totals.fatG)} g
-      </AppText>
+      <View style={styles.footer}>
+        <View style={styles.flex}>
+          <MacroLine macros={totals} />
+        </View>
+        <IconButton icon="edit-2" label={`Edit ${title}`} tone="mint" size={40} onPress={onEdit} />
+        <IconButton icon="trash-2" label={`Delete ${title}`} tone="danger" size={40} onPress={onDelete} />
+      </View>
     </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { gap: spacing.md },
-  header: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  card: { gap: spacing.md, padding: spacing.lg },
+  header: { flexDirection: "row", gap: spacing.md, alignItems: "center" },
   flex: { flex: 1 },
-  items: { gap: spacing.sm, paddingVertical: spacing.sm, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border },
+  calories: { marginTop: spacing.xs },
+  items: { gap: spacing.xs, paddingVertical: spacing.md, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border },
   item: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  footer: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
 });

@@ -1,74 +1,150 @@
 import { useRouter } from "expo-router";
 import { useMemo } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
 
 import {
-  AssistantCard,
-  CalorieSummaryCard,
+  ConversationBar,
+  DayHeroCard,
   HydrationCard,
   InsightCard,
-  TodayMeals,
+  MealSummaryRow,
+  QuickActions,
+  type QuickAction,
 } from "@/components/nutrition";
-import { AppText, ErrorState, LoadingState, SampleDataBadge, Screen, SectionHeader } from "@/components/ui";
-import { useDaySummary } from "@/hooks/queries";
+import {
+  AppText,
+  Avatar,
+  Badge,
+  Card,
+  EmptyState,
+  ErrorState,
+  FadeIn,
+  LoadingState,
+  SampleDataBadge,
+  Screen,
+  SectionHeader,
+} from "@/components/ui";
+import { useDaySummary, useRecentMeals } from "@/hooks/queries";
 import { formatLongDate, greetingFor, toDateKey } from "@/lib/date";
 import { buildInsights, consumedMacros } from "@/lib/nutrition";
 import { errorMessage } from "@/services/errors";
 import { DAILY_WATER_GLASSES, useHydrationStore } from "@/store/useHydrationStore";
+import { useProfileStore } from "@/store/useProfileStore";
+import { spacing } from "@/theme";
 
 export default function HomeScreen() {
   const router = useRouter();
   const now = useMemo(() => new Date(), []);
   const dateKey = toDateKey(now);
-  const { data, isPending, isError, error, refetch, isRefetching } = useDaySummary(dateKey);
+  const name = useProfileStore((s) => s.profile.name);
+  const day = useDaySummary(dateKey);
+  const recent = useRecentMeals(3);
   const glasses = useHydrationStore((s) => s.glassesByDate[dateKey] ?? 0);
   const setGlasses = useHydrationStore((s) => s.setGlasses);
 
-  const openLogMeal = () => router.push("/log-meal");
-  const summary = data?.data;
-  const insights = summary ? buildInsights(summary) : [];
-  const [lead, ...others] = insights;
+  const firstName = name.trim().split(/\s+/)[0] || "there";
+  const insights = day.summary ? buildInsights(day.summary) : [];
+
+  const actions: QuickAction[] = [
+    { key: "log", icon: "plus-circle", title: "Log a meal", detail: "Search and add foods", onPress: () => router.push("/log-meal") },
+    { key: "scan", icon: "camera", title: "Scan food", detail: "Use your camera", onPress: () => router.push("/scan") },
+    { key: "coach", icon: "message-circle", title: "Ask AI coach", detail: "Questions about your day", onPress: () => router.push("/coach") },
+    { key: "plan", icon: "calendar", title: "View diet plan", detail: "Today and the week", onPress: () => router.navigate("/plan") },
+  ];
+
+  const refresh = () => {
+    day.refetch();
+    recent.refetch();
+  };
 
   return (
-    <Screen refreshing={isRefetching} onRefresh={refetch}>
-      <AssistantCard
-        greeting={greetingFor(now)}
-        dateLabel={formatLongDate(now)}
-        headline={lead?.title ?? "Let's look at your day"}
-        detail={lead?.body}
-        onLogMeal={openLogMeal}
-      />
+    <Screen
+      refreshing={day.isRefetching}
+      onRefresh={refresh}
+      footer={
+        <ConversationBar
+          onSubmit={(question) => router.push({ pathname: "/coach", params: { q: question } })}
+          onCamera={() => router.push("/scan")}
+        />
+      }
+    >
+      <View style={styles.header}>
+        <View style={styles.flex}>
+          <AppText color="textMuted">{greetingFor(now)},</AppText>
+          <AppText variant="display" accessibilityRole="header" numberOfLines={1}>
+            {firstName}
+          </AppText>
+        </View>
+        <Pressable
+          onPress={() => router.navigate("/profile")}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Open profile"
+        >
+          <Avatar name={name} size={48} />
+        </Pressable>
+      </View>
 
-      {isPending ? (
+      <View style={styles.meta}>
+        <AppText variant="label" color="textMuted" style={styles.flex}>
+          {formatLongDate(now)}
+        </AppText>
+        {day.source === "sample" ? <SampleDataBadge /> : null}
+      </View>
+
+      {day.isPending ? (
         <LoadingState label="Reading your day…" />
-      ) : isError || !summary ? (
-        <ErrorState title="Couldn't load today" message={errorMessage(error)} onRetry={refetch} />
+      ) : day.isError || !day.summary ? (
+        <ErrorState title="Couldn't load today" message={errorMessage(day.error)} onRetry={refresh} />
       ) : (
-        <>
-          {data.source === "sample" ? <SampleDataBadge /> : null}
-          <CalorieSummaryCard targets={summary.targets} consumed={consumedMacros(summary.meals)} />
+        <FadeIn style={styles.stack}>
+          <DayHeroCard consumed={consumedMacros(day.summary.meals)} targets={day.summary.targets} />
 
-          {others.length ? (
-            <>
-              <SectionHeader title="Worth noticing" />
-              {others.map((insight) => (
-                <InsightCard key={insight.id} insight={insight} />
+          <QuickActions actions={actions} />
+
+          <SectionHeader title="Recent meals" actionLabel="See all" onAction={() => router.navigate("/meals")} />
+          {recent.isPending ? (
+            <LoadingState label="Loading meals…" />
+          ) : recent.isError ? (
+            <ErrorState title="Couldn't load meals" message={errorMessage(recent.error)} onRetry={recent.refetch} />
+          ) : recent.data.data.length === 0 ? (
+            <Card>
+              <EmptyState
+                icon="book-open"
+                title="No meals yet"
+                message="Meals you log will show up here."
+                actionLabel="Log a meal"
+                onAction={() => router.push("/log-meal")}
+              />
+            </Card>
+          ) : (
+            <Card padded={false}>
+              {recent.data.data.map((meal, index) => (
+                <MealSummaryRow
+                  key={meal.id}
+                  meal={meal}
+                  divider={index > 0}
+                  onPress={() => router.push({ pathname: "/meal/[id]", params: { id: meal.id } })}
+                />
               ))}
-              <AppText variant="caption" color="textSubtle">
-                Worked out from your diary. Personal AI coaching isn't connected yet.
-              </AppText>
-            </>
-          ) : null}
+            </Card>
+          )}
 
-          <SectionHeader title="Today's meals" />
-          <TodayMeals meals={summary.meals} onAdd={openLogMeal} />
+          <SectionHeader title="Insights" right={<Badge label="Preview · not AI yet" tone="muted" />} />
+          {insights.map((insight) => (
+            <InsightCard key={insight.id} insight={insight} />
+          ))}
 
-          <HydrationCard
-            glasses={glasses}
-            goal={DAILY_WATER_GLASSES}
-            onChange={(next) => setGlasses(dateKey, next)}
-          />
-        </>
+          <HydrationCard glasses={glasses} goal={DAILY_WATER_GLASSES} onChange={(next) => setGlasses(dateKey, next)} />
+        </FadeIn>
       )}
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  header: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  flex: { flex: 1 },
+  meta: { flexDirection: "row", alignItems: "center", gap: spacing.md, marginTop: -spacing.sm },
+  stack: { gap: spacing.lg },
+});

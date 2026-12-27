@@ -1,4 +1,4 @@
-import type { DaySummary, Insight, Macros, MealEntry } from "@/models";
+import type { DaySummary, FoodItem, Insight, Macros, MealEntry } from "@/models";
 
 /** Atwater energy factors (kcal per gram). */
 export const KCAL_PER_GRAM = { protein: 4, carbs: 4, fat: 9 } as const;
@@ -29,8 +29,26 @@ export function sumMacros(list: readonly Macros[]): Macros {
   );
 }
 
+export function scaleMacros(macros: Macros, factor: number): Macros {
+  return {
+    calories: macros.calories * factor,
+    proteinG: macros.proteinG * factor,
+    carbsG: macros.carbsG * factor,
+    fatG: macros.fatG * factor,
+  };
+}
+
+/** Totals for an item: its per-serving values times the servings eaten. */
+export function itemMacros(item: FoodItem): Macros {
+  return scaleMacros(item.macros, item.quantity);
+}
+
+export function itemsMacros(items: readonly FoodItem[]): Macros {
+  return sumMacros(items.map(itemMacros));
+}
+
 export function mealMacros(meal: MealEntry): Macros {
-  return sumMacros(meal.items.map((item) => item.macros));
+  return itemsMacros(meal.items);
 }
 
 export function consumedMacros(meals: readonly MealEntry[]): Macros {
@@ -56,6 +74,16 @@ export function macroTargetsFromCalories(calories: number, split: MacroSplit = D
     carbsG: Math.round((calories * split.carbs) / KCAL_PER_GRAM.carbs),
     fatG: Math.round((calories * split.fat) / KCAL_PER_GRAM.fat),
   };
+}
+
+/**
+ * How far a weight goal has been reached, 0–1, measured from the starting
+ * weight towards the target in whichever direction the target lies.
+ */
+export function goalCompletion(startKg: number, currentKg: number, targetKg: number): number {
+  const total = targetKg - startKg;
+  if (total === 0) return 1;
+  return Math.min(1, Math.max(0, (currentKg - startKg) / total));
 }
 
 /**

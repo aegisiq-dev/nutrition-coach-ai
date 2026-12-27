@@ -1,57 +1,90 @@
-import { Feather } from "@expo/vector-icons";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useState } from "react";
+import { StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { AppText, Badge, Card } from "@/components/ui";
-import { colors, radius, spacing } from "@/theme";
+import { FoodPicker } from "@/components/nutrition";
+import { AppText, Button, Chip, Screen, StackHeader } from "@/components/ui";
+import { useAddMeal } from "@/hooks/queries";
+import { relativeDayLabel, toDateKey } from "@/lib/date";
+import { formatNumber } from "@/lib/format";
+import { itemsMacros } from "@/lib/nutrition";
+import { MEAL_LABELS, MEAL_TYPES, type FoodItem, type MealType } from "@/models";
+import { errorMessage } from "@/services/errors";
+import { colors, radius, shadows, spacing } from "@/theme";
 
-type FeatherName = React.ComponentProps<typeof Feather>["name"];
+const isMealType = (value: unknown): value is MealType => MEAL_TYPES.includes(value as MealType);
+const isDateKey = (value: unknown): value is string => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
 
-const methods: { icon: FeatherName; title: string; body: string }[] = [
-  { icon: "edit-3", title: "Describe it", body: "Type what you ate, like “2 rotis with chicken karahi”." },
-  { icon: "camera", title: "Take a photo", body: "Snap your plate and let the assistant recognise the dishes." },
-  { icon: "mic", title: "Say it", body: "Speak your meal in English or Urdu and review before saving." },
-];
+/** Suggests the meal slot from the time of day when none was asked for. */
+function defaultMealType(now: Date): MealType {
+  const hour = now.getHours();
+  if (hour < 11) return "breakfast";
+  if (hour < 16) return "lunch";
+  if (hour < 18) return "snack";
+  return "dinner";
+}
 
-/**
- * Entry point for meal logging. The three methods are laid out but not wired:
- * each needs the AI server, so nothing here pretends to save a meal yet.
- */
 export default function LogMealScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const params = useLocalSearchParams<{ type?: string; date?: string; focus?: string }>();
+  const date = isDateKey(params.date) ? params.date : toDateKey(new Date());
+  const [type, setType] = useState<MealType>(isMealType(params.type) ? params.type : defaultMealType(new Date()));
+  const [items, setItems] = useState<FoodItem[]>([]);
+  const addMeal = useAddMeal();
+
+  const totals = itemsMacros(items);
+  const save = () =>
+    addMeal.mutate({ type, date, items }, { onSuccess: () => (router.canGoBack() ? router.back() : router.replace("/meals")) });
+
   return (
-    <ScrollView style={styles.root} contentContainerStyle={styles.content}>
-      <AppText color="textMuted">
-        Meal logging is the next step. These are the three ways you'll be able to add a meal.
-      </AppText>
-      {methods.map((method) => (
-        <Card key={method.title} style={styles.card}>
-          <View style={styles.icon}>
-            <Feather name={method.icon} size={20} color={colors.forest} />
-          </View>
-          <View style={styles.text}>
-            <AppText variant="heading">{method.title}</AppText>
-            <AppText variant="label" color="textMuted" style={styles.body}>
-              {method.body}
+    <Screen
+      header={<StackHeader title="Log a meal" />}
+      footerSpace={120 + insets.bottom}
+      footer={
+        <View style={[styles.bar, { marginBottom: insets.bottom }]}>
+          <View style={styles.flex}>
+            <AppText variant="heading">{formatNumber(totals.calories)} kcal</AppText>
+            <AppText variant="caption" color={addMeal.isError ? "danger" : "textMuted"} numberOfLines={1}>
+              {addMeal.isError
+                ? errorMessage(addMeal.error)
+                : items.length
+                  ? `${items.length} ${items.length === 1 ? "food" : "foods"} · ${relativeDayLabel(date)}`
+                  : "Add at least one food"}
             </AppText>
-            <Badge label="Coming soon" tone="muted" />
           </View>
-        </Card>
-      ))}
-    </ScrollView>
+          <Button label="Save meal" icon="check" disabled={items.length === 0} loading={addMeal.isPending} onPress={save} />
+        </View>
+      }
+    >
+      <View style={styles.chips}>
+        {MEAL_TYPES.map((option) => (
+          <Chip key={option} label={MEAL_LABELS[option]} selected={type === option} onPress={() => setType(option)} />
+        ))}
+      </View>
+
+      <FoodPicker items={items} onChange={setItems} autoFocusSearch={params.focus === "search"} />
+
+      <Button label="Scan food instead" icon="camera" variant="ghost" onPress={() => router.push("/scan")} />
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.xl, gap: spacing.lg },
-  card: { flexDirection: "row", gap: spacing.lg },
-  icon: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.md,
-    backgroundColor: colors.mintSoft,
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+  bar: {
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    gap: spacing.md,
+    backgroundColor: colors.surface,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingVertical: spacing.md,
+    paddingLeft: spacing.xl,
+    paddingRight: spacing.md,
+    ...shadows.raised,
   },
-  text: { flex: 1, gap: spacing.sm },
-  body: { fontFamily: "Inter_400Regular" },
+  flex: { flex: 1 },
 });

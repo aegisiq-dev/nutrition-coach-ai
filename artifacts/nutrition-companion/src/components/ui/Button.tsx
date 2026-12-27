@@ -1,63 +1,73 @@
 import { Feather } from "@expo/vector-icons";
-import { ActivityIndicator, Pressable, StyleSheet, type PressableProps } from "react-native";
+import { ActivityIndicator, StyleSheet } from "react-native";
 
 import { colors, radius, spacing } from "@/theme";
 
 import { AppText } from "./AppText";
+import { PressableScale } from "./PressableScale";
 
 type FeatherName = React.ComponentProps<typeof Feather>["name"];
 
-interface ButtonProps extends Omit<PressableProps, "children" | "style"> {
+interface ButtonProps {
   label: string;
-  variant?: "primary" | "secondary" | "ghost";
+  onPress?: () => void;
+  variant?: "primary" | "secondary" | "ghost" | "danger";
+  size?: "md" | "sm";
   icon?: FeatherName;
   loading?: boolean;
-  fullWidth?: boolean;
+  disabled?: boolean;
+  accessibilityLabel?: string;
 }
 
-export function Button({ label, variant = "primary", icon, loading, fullWidth, disabled, ...rest }: ButtonProps) {
-  const foreground = variant === "primary" ? "onPrimary" : "forest";
+const foregrounds = { primary: "onPrimary", secondary: "forest", ghost: "forest", danger: "danger" } as const;
+
+export function Button({
+  label,
+  onPress,
+  variant = "primary",
+  size = "md",
+  icon,
+  loading,
+  disabled,
+  accessibilityLabel,
+}: ButtonProps) {
+  const foreground = foregrounds[variant];
   const inactive = disabled || loading;
   return (
-    <Pressable
-      {...rest}
+    <PressableScale
+      onPress={onPress}
       disabled={inactive}
+      hitSlop={size === "sm" ? 6 : 0}
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: !!inactive, busy: !!loading }}
-      style={({ pressed }) => [
-        styles.base,
-        styles[variant],
-        fullWidth && styles.fullWidth,
-        pressed && styles.pressed,
-        inactive && styles.disabled,
-      ]}
+      style={[styles.base, styles[size], styles[variant], inactive && styles.disabled]}
     >
       {loading ? (
         <ActivityIndicator size="small" color={colors[foreground]} />
       ) : icon ? (
-        <Feather name={icon} size={17} color={colors[foreground]} />
+        <Feather name={icon} size={size === "sm" ? 15 : 17} color={colors[foreground]} />
       ) : null}
-      <AppText variant="bodyMedium" color={foreground}>
+      <AppText variant={size === "sm" ? "label" : "bodyMedium"} color={foreground}>
         {label}
       </AppText>
-    </Pressable>
+    </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: 48,
-    paddingHorizontal: spacing.xl,
     borderRadius: radius.pill,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: spacing.sm,
   },
-  fullWidth: { alignSelf: "stretch" },
+  md: { minHeight: 50, paddingHorizontal: spacing.xl },
+  sm: { minHeight: 38, paddingHorizontal: spacing.lg },
   primary: { backgroundColor: colors.forest },
   secondary: { backgroundColor: colors.mint },
   ghost: { backgroundColor: "transparent" },
-  pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
-  disabled: { opacity: 0.5 },
+  danger: { backgroundColor: colors.dangerSoft },
+  disabled: { opacity: 0.45 },
 });
