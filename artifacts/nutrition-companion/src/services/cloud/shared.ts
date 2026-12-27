@@ -15,9 +15,9 @@ export function rows<T>(result: Result<T[] | null>, what: string): T[] {
 }
 
 /** A query that must return exactly one row. */
-export function one<T>(result: Result<T | null>, what: string): T {
+export function one<T>(result: Result<T>, what: string): NonNullable<T> {
   check(result.error, what);
-  if (result.data === null) throw new Error(`${what} failed. Nothing was returned.`);
+  if (result.data === null || result.data === undefined) throw new Error(`${what} failed. Nothing was returned.`);
   return result.data;
 }
 

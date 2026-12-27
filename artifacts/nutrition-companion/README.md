@@ -68,11 +68,26 @@ your own server, reached through `EXPO_PUBLIC_API_BASE_URL`.
   signed in without a finished profile → onboarding, otherwise the app.
 - Tables (migrations in `/drizzle/migrations`): `profiles` (one per account,
   created by a sign-up trigger), `user_goals`, `dietary_preferences`,
-  `user_consents`. Row-level security limits every row to its owner.
+  `user_consents`, `meals`, `meal_items`, `meal_photos`, `diet_plans`,
+  `diet_plan_meals`, `daily_progress`, `weight_history`, `ai_conversations`,
+  `ai_messages`, `coaching_insights`. Row-level security limits every row to
+  its owner. Units: kcal, grams, mg sodium, kg, cm, ml.
+- `food_items` is the shared reference list: any signed-in person reads it,
+  only accounts with the `admin` role in `user_roles` change it. It is empty
+  until a real nutrition source is loaded; no admin exists yet.
+- Calories eaten per day are not stored: the `daily_nutrition_totals` view adds
+  them up from the meals.
+- Meal photos go to the private `meal-photos` bucket under `<user id>/…`.
+- Coach replies, insights and photo analysis can only be written by server
+  code (which is also where any AI key will live); the app can only add the
+  person's own messages.
+- `src/services/cloud/` holds typed access to these tables
+  (`database.types.ts` is a copy of the generated types; refresh it with
+  `bash scripts/sync-db-types.sh` after a migration).
 - Health conditions are stored only while a `health_data` consent is granted;
   the database refuses them otherwise and erases them when consent is withdrawn.
 - Deleting an account runs `/supabase/functions/delete-account`, which removes
-  the auth user; the four tables cascade.
+  the person's photo files and the auth user; every table cascades.
 - New accounts must confirm their email before signing in.
 - Google and Apple sign-in are not configured: `authService.signInWithProvider`
   refuses, and the sign-in screens say "Coming soon".

@@ -15,6 +15,13 @@
       "when": 1798389517130,
       "tag": "0001_add_food_meals_plans_progress_ai_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798389951936,
+      "tag": "0002_tighten_table_privileges",
+      "breakpoints": true
     }
   ]
 }
