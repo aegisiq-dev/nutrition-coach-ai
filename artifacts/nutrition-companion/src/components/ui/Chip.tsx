@@ -22,6 +22,8 @@ export function Chip({ label, selected = false, onPress, multi }: ChipProps) {
       accessibilityRole={multi ? "checkbox" : "button"}
       accessibilityLabel={label}
       accessibilityState={multi ? { checked: selected } : { selected }}
+      aria-checked={multi ? selected : undefined}
+      aria-selected={multi ? undefined : selected}
       style={({ pressed }) => [styles.base, selected ? styles.selected : styles.idle, pressed && styles.pressed]}
     >
       {multi && selected ? <Feather name="check" size={14} color={colors.onPrimary} /> : null}

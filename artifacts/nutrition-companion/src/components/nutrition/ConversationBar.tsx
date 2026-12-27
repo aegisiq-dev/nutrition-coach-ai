@@ -2,6 +2,7 @@ import { useState } from "react";
 import { StyleSheet, TextInput, View } from "react-native";
 
 import { IconButton } from "@/components/ui";
+import { webNoOutline } from "@/components/ui/TextField";
 import { colors, radius, shadows, spacing, typography } from "@/theme";
 
 interface ConversationBarProps {
@@ -35,7 +36,7 @@ export function ConversationBar({ placeholder = "Ask about your food or your day
         blurOnSubmit={false}
         onSubmitEditing={send}
         autoFocus={autoFocus}
-        style={styles.input}
+        style={[styles.input, webNoOutline]}
       />
       <IconButton icon="arrow-up" label="Send message" tone="primary" size={40} disabled={!trimmed} onPress={send} />
     </View>

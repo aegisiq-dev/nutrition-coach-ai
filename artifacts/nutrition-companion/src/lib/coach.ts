@@ -1,6 +1,7 @@
 import type { DayPlan, DaySummary, MealType } from "@/models";
 import { MEAL_LABELS } from "@/models";
 
+import { formatNumber } from "./format";
 import { consumedMacros, remainingCalories } from "./nutrition";
 
 export interface CoachContext {
@@ -33,7 +34,7 @@ export function demoCoachReply(question: string, { summary, todaysPlan }: CoachC
   if (mealType) {
     const planned = todaysPlan?.meals.find((m) => m.type === mealType);
     return planned
-      ? `Today's plan has ${planned.title} for ${MEAL_LABELS[mealType].toLowerCase()}: ${planned.portion}, about ${Math.round(planned.macros.calories)} kcal.`
+      ? `Today's plan has ${planned.title} for ${MEAL_LABELS[mealType].toLowerCase()}: ${planned.portion}, about ${formatNumber(planned.macros.calories)} kcal.`
       : `There's nothing planned for ${MEAL_LABELS[mealType].toLowerCase()} today.`;
   }
 
@@ -47,8 +48,8 @@ export function demoCoachReply(question: string, { summary, todaysPlan }: CoachC
   if (/calorie|kcal|left|remaining|budget/i.test(question)) {
     const left = remainingCalories(summary.targets.calories, consumed.calories);
     return left >= 0
-      ? `You've eaten ${Math.round(consumed.calories)} kcal of ${summary.targets.calories} kcal, leaving ${left} kcal for today.`
-      : `You've eaten ${Math.round(consumed.calories)} kcal, which is ${Math.abs(left)} kcal over today's ${summary.targets.calories} kcal target.`;
+      ? `You've eaten ${formatNumber(consumed.calories)} kcal of ${formatNumber(summary.targets.calories)} kcal, leaving ${formatNumber(left)} kcal for today.`
+      : `You've eaten ${formatNumber(consumed.calories)} kcal, which is ${formatNumber(Math.abs(left))} kcal over today's ${formatNumber(summary.targets.calories)} kcal target.`;
   }
 
   return "I can't answer that until the AI coach is connected. For now I can tell you your calories left, your protein so far, or what's planned for a meal.";

@@ -46,7 +46,12 @@ const ACCOUNT_NOTICE = "Accounts aren't connected yet. This will work once sign-
 export default function ProfileScreen() {
   const router = useRouter();
   const { profile, isDemo, update, toggleListValue, setNotification } = useProfileStore();
-  const [notice, setNotice] = useState<string | null>(null);
+  const [noticeText, setNoticeText] = useState(ACCOUNT_NOTICE);
+  const [noticeOpen, setNoticeOpen] = useState(false);
+  const setNotice = (text: string) => {
+    setNoticeText(text);
+    setNoticeOpen(true);
+  };
   const edit = () => router.push("/edit-profile");
 
   return (
@@ -196,7 +201,7 @@ export default function ProfileScreen() {
         AI Nutrition Companion · version {Constants.expoConfig?.version ?? "1.0.0"}
       </AppText>
 
-      <Dialog visible={notice !== null} title="Not available yet" message={notice ?? undefined} onClose={() => setNotice(null)} />
+      <Dialog visible={noticeOpen} title="Not available yet" message={noticeText} onClose={() => setNoticeOpen(false)} />
     </Screen>
   );
 }

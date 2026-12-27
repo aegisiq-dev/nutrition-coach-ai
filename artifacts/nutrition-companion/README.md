@@ -23,17 +23,25 @@ pnpm test                                      # bun test, nutrition maths
 app/                    Expo Router routes (screens only compose, no logic)
   _layout.tsx           Fonts, QueryClient, safe area, root stack
   (tabs)/               Home, Meals, Diet Plan, Progress, Profile
-  log-meal.tsx          Modal: the three ways to log (not wired yet)
+  log-meal.tsx          Search foods and save a meal
+  meal/[id].tsx         Edit or delete a logged meal
+  coach.tsx             Coach conversation (demo replies, no AI call)
+  scan.tsx              Food scanning placeholder (camera not built)
+  edit-profile.tsx      Name, age, height, weight, targets
 src/
   theme/                Colours, spacing, radius, typography, shadows
-  components/ui/        Generic pieces: Screen, Card, Button, Chip, rings, states
-  components/nutrition/ Domain pieces: assistant card, calorie ring, meal cards, charts
+  components/ui/        Generic pieces: Screen, StackHeader, Card, Button, Chip,
+                        TextField, Dialog, Sheet, ListRow, rings, states
+  components/nutrition/ Domain pieces: day hero, meal cards, food picker,
+                        plan cards, charts, habit grid, conversation bar
   models/               TypeScript data models
-  lib/                  Pure logic: nutrition maths, dates, formatting (+ tests)
-  services/             Config, Supabase client, API client, data and AI services
-  hooks/                TanStack Query hooks, one per read
-  store/                Zustand stores for client-only state
-  data/sample.ts        Clearly labelled sample data for previews
+  lib/                  Pure logic: nutrition maths, demo coach, dates, formatting (+ tests)
+  services/             Config, Supabase client, API client, data and AI services,
+                        sampleSession (in-memory demo diary and plan)
+  hooks/                TanStack Query hooks: one per read, one per change
+  store/                Zustand stores: profile, hydration, coach conversation
+  data/sample.ts        Clearly labelled demonstration data
+assets/images/food/     Bundled demonstration food photos
 ```
 
 ## Configuration
@@ -50,8 +58,13 @@ your own server, reached through `EXPO_PUBLIC_API_BASE_URL`.
 ## Data honesty
 
 - With no backend configured, services return `src/data/sample.ts`, tagged
-  `source: "sample"`, and every screen showing it carries a "Sample data" badge.
+  `source: "sample"`, and every screen showing it carries a "Demo data" badge.
+  The profile is an example person and is labelled "Demo profile".
+- Adding, editing and deleting meals, swapping planned meals and editing the
+  profile all work, but only in memory: they reset when the app closes.
 - With Supabase configured, services raise "not connected yet" instead of
-  showing sample data to a real account, until the live queries are written.
-- The observations on Home are arithmetic on the diary (`lib/nutrition.ts`),
-  not AI output, and are labelled as such.
+  showing demo data to a real account, until the live queries are written.
+- Insights on Home and replies in the coach are arithmetic on the diary and
+  plan (`lib/nutrition.ts`, `lib/coach.ts`), not AI output, and are labelled.
+- Food scanning, voice logging, reminders and accounts are placeholders that
+  say so; nothing pretends to work.

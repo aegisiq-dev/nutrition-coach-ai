@@ -33,7 +33,8 @@ export function FoodPicker({ items, onChange, autoFocusSearch }: FoodPickerProps
   const [query, setQuery] = useState("");
   const { data, isPending, isError, error, refetch } = useFoodSearch(query);
   const chosen = new Set(items.map((item) => item.id));
-  const results = (data?.data ?? []).filter((food) => !chosen.has(food.id));
+  const matches = data?.data ?? [];
+  const results = matches.filter((food) => !chosen.has(food.id));
 
   const setQuantity = (id: string, quantity: number) =>
     onChange(items.map((item) => (item.id === id ? { ...item, quantity } : item)));
@@ -87,8 +88,8 @@ export function FoodPicker({ items, onChange, autoFocusSearch }: FoodPickerProps
       ) : results.length === 0 ? (
         <EmptyState
           icon="search"
-          title={query ? `Nothing found for “${query}”` : "Everything is already in this meal"}
-          message={query ? "Try a shorter or different name." : undefined}
+          title={matches.length ? "Already in this meal" : `Nothing found for “${query}”`}
+          message={matches.length ? "Change the amount above, or search for something else." : "Try a shorter or different name."}
         />
       ) : (
         <Card padded={false}>
@@ -108,7 +109,10 @@ export function FoodPicker({ items, onChange, autoFocusSearch }: FoodPickerProps
                 label={`Add ${food.name}`}
                 tone="mint"
                 size={40}
-                onPress={() => onChange([...items, { ...food, quantity: 1 }])}
+                onPress={() => {
+                  onChange([...items, { ...food, quantity: 1 }]);
+                  setQuery("");
+                }}
               />
             </View>
           ))}

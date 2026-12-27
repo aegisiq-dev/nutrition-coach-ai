@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
-import { forwardRef } from "react";
-import { StyleSheet, TextInput, View, type TextInputProps } from "react-native";
+import { forwardRef, useState } from "react";
+import { Platform, StyleSheet, TextInput, View, type TextInputProps } from "react-native";
 
 import { colors, radius, spacing, typography } from "@/theme";
 
@@ -17,9 +17,10 @@ interface TextFieldProps extends TextInputProps {
 }
 
 export const TextField = forwardRef<TextInput, TextFieldProps>(function TextField(
-  { label, icon, suffix, error, style, ...rest },
+  { label, icon, suffix, error, style, onFocus, onBlur, ...rest },
   ref,
 ) {
+  const [focused, setFocused] = useState(false);
   return (
     <View style={styles.wrap}>
       {label ? (
@@ -27,7 +28,7 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
           {label}
         </AppText>
       ) : null}
-      <View style={[styles.field, error ? styles.fieldError : null]}>
+      <View style={[styles.field, focused && styles.fieldFocused, error ? styles.fieldError : null]}>
         {icon ? <Feather name={icon} size={18} color={colors.textMuted} /> : null}
         <TextInput
           ref={ref}
@@ -35,7 +36,15 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
           placeholderTextColor={colors.textSubtle}
           selectionColor={colors.forest}
           {...rest}
-          style={[styles.input, style]}
+          onFocus={(e) => {
+            setFocused(true);
+            onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            onBlur?.(e);
+          }}
+          style={[styles.input, webNoOutline, style]}
         />
         {suffix ? (
           <AppText variant="label" color="textMuted">
@@ -52,6 +61,9 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
   );
 });
 
+/** The field border shows focus, so the browser's own outline is turned off on web. */
+export const webNoOutline = Platform.OS === "web" ? ({ outlineStyle: "none" } as object) : null;
+
 const styles = StyleSheet.create({
   wrap: { gap: spacing.xs + 2 },
   field: {
@@ -65,6 +77,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
+  fieldFocused: { borderColor: colors.forest },
   fieldError: { borderColor: colors.danger },
   input: { flex: 1, ...typography.body, color: colors.text, paddingVertical: spacing.md, minWidth: 0 },
 });
