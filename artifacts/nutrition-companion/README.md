@@ -1,9 +1,9 @@
 # AI Nutrition Companion
 
 Native iOS and Android app built with Expo and React Native: an AI nutrition
-companion for Pakistani and South Asian food. This is the foundation: theme,
-navigation, screen layouts and the service boundaries. AI features, sign-in and
-saved data are not connected yet.
+companion for Pakistani and South Asian food. Accounts, onboarding and the profile are live on Lovable Cloud (Postgres, auth
+and one server function). The food diary, plan and progress screens still show
+labelled demonstration data, and AI features are not connected yet.
 
 ## Run it
 
@@ -27,7 +27,9 @@ app/                    Expo Router routes (screens only compose, no logic)
   meal/[id].tsx         Edit or delete a logged meal
   coach.tsx             Coach conversation (demo replies, no AI call)
   scan.tsx              Food scanning placeholder (camera not built)
-  edit-profile.tsx      Name, age, height, weight, targets
+  edit-profile.tsx      Personal details, measurements, calorie target, meal times, food lists
+  sign-in.tsx, sign-up.tsx, forgot-password.tsx, reset-password.tsx
+  onboarding.tsx        Six steps, each saved as it is completed
 src/
   theme/                Colours, spacing, radius, typography, shadows
   components/ui/        Generic pieces: Screen, StackHeader, Card, Button, Chip,
@@ -35,11 +37,16 @@ src/
   components/nutrition/ Domain pieces: day hero, meal cards, food picker,
                         plan cards, charts, habit grid, conversation bar
   models/               TypeScript data models
-  lib/                  Pure logic: nutrition maths, demo coach, dates, formatting (+ tests)
+  components/profile/   Form sections shared by onboarding and the profile screens
+  components/auth/      Sign-in screen header and the Google/Apple placeholder
+  lib/                  Pure logic: nutrition maths, profile validation and calorie
+                        estimate, demo coach, dates, formatting (+ tests)
   services/             Config, Supabase client, API client, data and AI services,
                         sampleSession (in-memory demo diary and plan)
-  hooks/                TanStack Query hooks: one per read, one per change
-  store/                Zustand stores: profile, hydration, coach conversation
+                        authService (sign-up, sign-in, reset, delete), profileService
+  hooks/                TanStack Query hooks: one per read, one per change;
+                        account.ts holds the session listener, account and profile
+  store/                Zustand stores: who is signed in, hydration, coach conversation
   data/sample.ts        Clearly labelled demonstration data
 assets/images/food/     Bundled demonstration food photos
 ```
@@ -55,16 +62,32 @@ your own server, reached through `EXPO_PUBLIC_API_BASE_URL`.
 | `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY` | Database, sign-in and file storage |
 | `EXPO_PUBLIC_API_BASE_URL` | Your server that calls OpenAI and nutrition APIs |
 
+## Accounts and saved data
+
+- `app/_layout.tsx` decides which screens exist: signed out → sign-in screens,
+  signed in without a finished profile → onboarding, otherwise the app.
+- Tables (migrations in `/drizzle/migrations`): `profiles` (one per account,
+  created by a sign-up trigger), `user_goals`, `dietary_preferences`,
+  `user_consents`. Row-level security limits every row to its owner.
+- Health conditions are stored only while a `health_data` consent is granted;
+  the database refuses them otherwise and erases them when consent is withdrawn.
+- Deleting an account runs `/supabase/functions/delete-account`, which removes
+  the auth user; the four tables cascade.
+- New accounts must confirm their email before signing in.
+- Google and Apple sign-in are not configured: `authService.signInWithProvider`
+  refuses, and the sign-in screens say "Coming soon".
+
+Still to configure before a phone build: add `nutritioncompanion://**` to the
+backend's allowed redirect URLs so confirmation and reset links open the app.
+
 ## Data honesty
 
-- With no backend configured, services return `src/data/sample.ts`, tagged
-  `source: "sample"`, and every screen showing it carries a "Demo data" badge.
-  The profile is an example person and is labelled "Demo profile".
-- Adding, editing and deleting meals, swapping planned meals and editing the
-  profile all work, but only in memory: they reset when the app closes.
-- With Supabase configured, services raise "not connected yet" instead of
-  showing demo data to a real account, until the live queries are written.
+- Profile, goals, food preferences and consent are the signed-in person's own
+  saved data. The diary, plan and progress are `src/data/sample.ts`, tagged
+  `source: "sample"`, and every screen showing them carries a "Demo data" badge.
+- Adding, editing and deleting meals and swapping planned meals work, but only
+  in memory: they reset when the app closes.
 - Insights on Home and replies in the coach are arithmetic on the diary and
   plan (`lib/nutrition.ts`, `lib/coach.ts`), not AI output, and are labelled.
-- Food scanning, voice logging, reminders and accounts are placeholders that
+- Food scanning, voice logging, reminders and data export are placeholders that
   say so; nothing pretends to work.

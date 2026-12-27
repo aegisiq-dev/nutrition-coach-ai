@@ -31,7 +31,14 @@ if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then
   touch node_modules
 fi
 
+# Metro caches bundled files without noticing a changed EXPO_PUBLIC_* value,
+# so the cache is cleared whenever the environment differs from the last build.
+ENV_SIG="$( (env | grep '^EXPO_PUBLIC_' | sort; cat .env 2>/dev/null) | sha256sum | cut -d' ' -f1)"
+CLEAR=""
+if [ "$(cat /tmp/nc-build.env-sig 2>/dev/null)" != "$ENV_SIG" ]; then CLEAR="--clear"; fi
+
 rm -rf "$OUT.next"
-CI=1 EXPO_NO_TELEMETRY=1 ./node_modules/.bin/expo export --platform web --output-dir "$OUT.next"
+CI=1 EXPO_NO_TELEMETRY=1 ./node_modules/.bin/expo export --platform web --output-dir "$OUT.next" $CLEAR
+echo "$ENV_SIG" > /tmp/nc-build.env-sig
 rm -rf "$OUT"
 mv "$OUT.next" "$OUT"

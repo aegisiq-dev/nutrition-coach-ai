@@ -226,6 +226,17 @@ export function validateSections(
   return errors;
 }
 
+/** Drops the messages for fields that were just edited, so a fixed field stops showing its error. */
+export function clearErrors(errors: FormErrors, changes: Partial<ProfileForm>): FormErrors {
+  const next = { ...errors };
+  for (const key of Object.keys(changes) as (keyof ProfileForm)[]) {
+    delete next[key];
+    if (key.startsWith("birth")) delete next.dateOfBirth;
+    if (key === "healthConsiderations") delete next.healthConsent;
+  }
+  return next;
+}
+
 /** The saved values for the given sections of a form that has passed validation. */
 export function formToChanges(
   form: ProfileForm,

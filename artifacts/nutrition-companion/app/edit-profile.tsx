@@ -4,7 +4,7 @@ import { useState } from "react";
 import { BodyFields, FoodListFields, MealTimeFields, PersonalFields } from "@/components/profile";
 import { Button, Notice, Screen, SectionHeader, StackHeader, TextField } from "@/components/ui";
 import { useProfile } from "@/hooks/account";
-import { accountToForm, formToChanges, validateSections, type FormErrors, type ProfileForm } from "@/lib/profile";
+import { accountToForm, clearErrors, formToChanges, validateSections, type FormErrors, type ProfileForm } from "@/lib/profile";
 import { errorMessage } from "@/services/errors";
 
 /** Goal, activity, routine and the diet choices are edited as chips on the Profile tab. */
@@ -17,7 +17,10 @@ export default function EditProfileScreen() {
 
   const [form, setForm] = useState<ProfileForm>(() => accountToForm(profile, unit));
   const [errors, setErrors] = useState<FormErrors>({});
-  const onChange = (changes: Partial<ProfileForm>) => setForm((current) => ({ ...current, ...changes }));
+  const onChange = (changes: Partial<ProfileForm>) => {
+    setForm((current) => ({ ...current, ...changes }));
+    setErrors((current) => clearErrors(current, changes));
+  };
 
   const submit = async () => {
     const problems = validateSections(form, SECTIONS, unit);

@@ -17,6 +17,7 @@ import {
   EMPTY_ACCOUNT_FIELDS,
   ONBOARDING_STEPS,
   accountToForm,
+  clearErrors,
   estimateForAccount,
   formToChanges,
   resumeStep,
@@ -49,7 +50,10 @@ export default function OnboardingScreen() {
   const [form, setForm] = useState<ProfileForm>(() => accountToForm(saved));
   const [step, setStep] = useState(() => (account ? resumeStep(account) : 0));
   const [errors, setErrors] = useState<FormErrors>({});
-  const onChange = (changes: Partial<ProfileForm>) => setForm((current) => ({ ...current, ...changes }));
+  const onChange = (changes: Partial<ProfileForm>) => {
+    setForm((current) => ({ ...current, ...changes }));
+    setErrors((current) => clearErrors(current, changes));
+  };
 
   const section = ONBOARDING_STEPS[step];
   const isLast = step === TOTAL - 1;

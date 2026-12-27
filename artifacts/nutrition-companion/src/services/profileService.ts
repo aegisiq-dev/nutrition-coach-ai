@@ -126,15 +126,6 @@ export const profileService = {
       check(error, "Your consent choice");
     }
 
-    const profileRow = toRow(changes, PROFILE_COLUMNS) ?? {};
-    if (changes.healthConsent === false) profileRow.health_conditions = [];
-    if (changes.onboardingStep !== undefined) profileRow.onboarding_step = changes.onboardingStep;
-    if (changes.onboardingComplete) profileRow.onboarding_completed_at = new Date().toISOString();
-    if (Object.keys(profileRow).length > 0) {
-      const { error } = await db.from("profiles").update(profileRow).eq("id", userId);
-      check(error, "Your profile");
-    }
-
     const goalRow = toRow(changes, GOAL_COLUMNS);
     if (goalRow) {
       const { error } = await db.from("user_goals").upsert({ user_id: userId, ...goalRow }, { onConflict: "user_id" });
@@ -147,6 +138,16 @@ export const profileService = {
         .from("dietary_preferences")
         .upsert({ user_id: userId, ...dietRow }, { onConflict: "user_id" });
       check(error, "Your food preferences");
+    }
+
+    // The profile goes last, so onboarding is only marked finished once everything else is saved.
+    const profileRow = toRow(changes, PROFILE_COLUMNS) ?? {};
+    if (changes.healthConsent === false) profileRow.health_conditions = [];
+    if (changes.onboardingStep !== undefined) profileRow.onboarding_step = changes.onboardingStep;
+    if (changes.onboardingComplete) profileRow.onboarding_completed_at = new Date().toISOString();
+    if (Object.keys(profileRow).length > 0) {
+      const { error } = await db.from("profiles").update(profileRow).eq("id", userId);
+      check(error, "Your profile");
     }
   },
 };
