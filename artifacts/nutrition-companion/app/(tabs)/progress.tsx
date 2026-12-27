@@ -59,7 +59,8 @@ function ProgressContent({ overview }: { overview: ProgressOverview }) {
   const startKg = overview.weights[0].weightKg;
   const latestKg = overview.weights[overview.weights.length - 1].weightKg;
   const completion = goalCompletion(startKg, latestKg, targetKg);
-  const average = overview.week.reduce((sum, d) => sum + d.calories, 0) / (overview.week.length || 1);
+  const logged = overview.week.filter((d) => d.mealsLogged);
+  const average = logged.reduce((sum, d) => sum + d.calories, 0) / (logged.length || 1);
 
   const habits = [
     { label: "Meals logged", days: overview.week.map((d) => d.mealsLogged) },
@@ -105,7 +106,10 @@ function ProgressContent({ overview }: { overview: ProgressOverview }) {
         <View>
           <AppText variant="heading">Calorie intake</AppText>
           <AppText variant="caption" color="textMuted">
-            Daily average {formatNumber(average)} kcal · dashed line is your target
+            {logged.length
+              ? `Average ${formatNumber(average)} kcal on the ${logged.length} ${logged.length === 1 ? "day" : "days"} you logged`
+              : "No meals logged in the last 7 days"}{" "}
+            · dashed line is your target
           </AppText>
         </View>
         <CalorieBars days={overview.week} />

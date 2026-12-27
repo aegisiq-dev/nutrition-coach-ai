@@ -377,8 +377,49 @@ export type Database = {
           },
         ]
       }
+      favorite_foods: {
+        Row: {
+          created_at: string
+          food_item_id: string
+          id: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          food_item_id: string
+          id?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          food_item_id?: string
+          id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "favorite_foods_food_item_id_fkey"
+            columns: ["food_item_id"]
+            isOneToOne: false
+            referencedRelation: "food_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "favorite_foods_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       food_items: {
         Row: {
+          alt_names: string[]
           calories_kcal: number
           carbs_g: number
           category: string | null
@@ -391,16 +432,20 @@ export type Database = {
           is_active: boolean
           is_vegetarian: boolean
           name: string
+          name_roman_urdu: string | null
           name_ur: string | null
           protein_g: number
+          search_text: string
           serving_description: string
-          serving_size_g: number | null
+          serving_size_g: number
           sodium_mg: number | null
           sugar_g: number | null
           updated_at: string
+          verification_status: string
         }
         ComputedFields: never
         Insert: {
+          alt_names?: string[]
           calories_kcal: number
           carbs_g: number
           category?: string | null
@@ -413,15 +458,19 @@ export type Database = {
           is_active?: boolean
           is_vegetarian?: boolean
           name: string
+          name_roman_urdu?: string | null
           name_ur?: string | null
           protein_g: number
+          search_text?: string
           serving_description: string
-          serving_size_g?: number | null
+          serving_size_g: number
           sodium_mg?: number | null
           sugar_g?: number | null
           updated_at?: string
+          verification_status?: string
         }
         Update: {
+          alt_names?: string[]
           calories_kcal?: number
           carbs_g?: number
           category?: string | null
@@ -434,15 +483,57 @@ export type Database = {
           is_active?: boolean
           is_vegetarian?: boolean
           name?: string
+          name_roman_urdu?: string | null
           name_ur?: string | null
           protein_g?: number
+          search_text?: string
           serving_description?: string
-          serving_size_g?: number | null
+          serving_size_g?: number
           sodium_mg?: number | null
           sugar_g?: number | null
           updated_at?: string
+          verification_status?: string
         }
         Relationships: []
+      }
+      food_servings: {
+        Row: {
+          created_at: string
+          food_item_id: string
+          grams: number
+          id: string
+          label: string
+          position: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          food_item_id: string
+          grams: number
+          id?: string
+          label: string
+          position?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          food_item_id?: string
+          grams?: number
+          id?: string
+          label?: string
+          position?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "food_servings_food_item_id_fkey"
+            columns: ["food_item_id"]
+            isOneToOne: false
+            referencedRelation: "food_items"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       meal_items: {
         Row: {
@@ -450,6 +541,7 @@ export type Database = {
           carbs_g: number
           created_at: string
           fat_g: number
+          fiber_g: number | null
           food_item_id: string | null
           id: string
           meal_id: string
@@ -458,6 +550,7 @@ export type Database = {
           protein_g: number
           quantity: number
           serving_description: string
+          serving_g: number
           updated_at: string
         }
         ComputedFields: never
@@ -466,6 +559,7 @@ export type Database = {
           carbs_g: number
           created_at?: string
           fat_g: number
+          fiber_g?: number | null
           food_item_id?: string | null
           id?: string
           meal_id: string
@@ -474,6 +568,7 @@ export type Database = {
           protein_g: number
           quantity?: number
           serving_description: string
+          serving_g?: number
           updated_at?: string
         }
         Update: {
@@ -481,6 +576,7 @@ export type Database = {
           carbs_g?: number
           created_at?: string
           fat_g?: number
+          fiber_g?: number | null
           food_item_id?: string | null
           id?: string
           meal_id?: string
@@ -489,6 +585,7 @@ export type Database = {
           protein_g?: number
           quantity?: number
           serving_description?: string
+          serving_g?: number
           updated_at?: string
         }
         Relationships: [
@@ -824,6 +921,7 @@ export type Database = {
           calories_kcal: number | null
           carbs_g: number | null
           fat_g: number | null
+          fiber_g: number | null
           local_date: string | null
           meals_logged: number | null
           protein_g: number | null

@@ -3,92 +3,11 @@
  *
  * Every name and number in this file is illustrative. It is not nutrition
  * facts, not advice, and does not belong to any real person. Services return
- * it only while no backend is configured, tagged `source: "sample"`, and
- * screens show a "Demo data" badge whenever they render it.
+ * it only for the diet plan, which is not saved yet, tagged `source: "sample"`,
+ * and the plan screen shows a "Demo data" badge whenever it renders it.
  */
 import { addDays, toDateKey } from "@/lib/date";
-import type {
-  CatalogFood,
-  DayPlan,
-  FoodImageKey,
-  FoodItem,
-  MealEntry,
-  MealType,
-  PlannedMeal,
-  ProgressOverview,
-} from "@/models";
-
-export const SAMPLE_CALORIE_TARGET = 2000;
-
-const catalogFood = (
-  id: string,
-  name: string,
-  serving: string,
-  calories: number,
-  proteinG: number,
-  carbsG: number,
-  fatG: number,
-  image: FoodImageKey,
-): CatalogFood => ({ id, name, serving, image, macros: { calories, proteinG, carbsG, fatG } });
-
-export const sampleCatalog: CatalogFood[] = [
-  catalogFood("paratha", "Paratha", "1 medium", 260, 5, 36, 11, "paratha"),
-  catalogFood("omelette", "Anda omelette", "2 eggs", 190, 13, 2, 14, "omelette"),
-  catalogFood("chai", "Doodh patti chai", "1 cup", 90, 3, 11, 4, "chai"),
-  catalogFood("daal-chawal", "Daal chawal", "1 plate", 420, 16, 70, 8, "daal-chawal"),
-  catalogFood("kachumber", "Kachumber salad", "1 bowl", 40, 1, 8, 0, "salad"),
-  catalogFood("fruit-chaat", "Fruit chaat", "1 bowl", 120, 2, 28, 1, "fruit-chaat"),
-  catalogFood("karahi", "Chicken karahi", "1 serving", 380, 30, 8, 25, "karahi"),
-  catalogFood("roti", "Roti", "1 piece", 120, 4, 23, 1, "roti"),
-  catalogFood("biryani", "Chicken biryani", "1 plate", 550, 28, 68, 18, "biryani"),
-  catalogFood("chana", "Chana masala", "1 bowl", 280, 12, 38, 9, "chana"),
-  catalogFood("palak-paneer", "Palak paneer", "1 bowl", 320, 16, 12, 23, "palak-paneer"),
-  catalogFood("dahi", "Dahi", "1 small bowl", 100, 6, 8, 5, "dahi"),
-  catalogFood("pulao", "Chicken pulao", "1 plate", 480, 24, 62, 14, "pulao"),
-  catalogFood("dalia", "Savoury dalia", "1 bowl", 250, 8, 44, 5, "dalia"),
-  catalogFood("fish", "Grilled masala fish", "1 fillet", 260, 34, 3, 12, "fish"),
-  catalogFood("bhindi", "Bhindi masala", "1 bowl", 180, 4, 16, 11, "bhindi"),
-];
-
-const item = (foodId: string, quantity = 1): FoodItem => {
-  const food = sampleCatalog.find((f) => f.id === foodId);
-  if (!food) throw new Error(`Unknown sample food: ${foodId}`);
-  return { ...food, quantity };
-};
-
-function at(day: Date, hours: number, minutes: number): string {
-  const d = new Date(day);
-  d.setHours(hours, minutes, 0, 0);
-  return d.toISOString();
-}
-
-const entry = (day: Date, type: MealType, hours: number, minutes: number, items: FoodItem[]): MealEntry => ({
-  id: `${toDateKey(day)}-${type}`,
-  type,
-  loggedAt: at(day, hours, minutes),
-  source: "manual",
-  items,
-});
-
-/** Three days of meals ending today; today's dinner is left open on purpose. */
-export function sampleMealHistory(now: Date = new Date()): MealEntry[] {
-  const yesterday = addDays(now, -1);
-  const twoDaysAgo = addDays(now, -2);
-  return [
-    entry(now, "breakfast", 8, 15, [item("paratha"), item("omelette"), item("chai")]),
-    entry(now, "lunch", 13, 30, [item("daal-chawal"), item("kachumber")]),
-    entry(now, "snack", 17, 0, [item("fruit-chaat")]),
-
-    entry(yesterday, "breakfast", 8, 0, [item("paratha"), item("omelette"), item("chai")]),
-    entry(yesterday, "lunch", 13, 15, [item("daal-chawal"), item("kachumber")]),
-    entry(yesterday, "snack", 16, 45, [item("fruit-chaat")]),
-    entry(yesterday, "dinner", 20, 30, [item("karahi"), item("roti", 2)]),
-
-    entry(twoDaysAgo, "breakfast", 8, 30, [item("chana"), item("roti")]),
-    entry(twoDaysAgo, "lunch", 13, 45, [item("pulao"), item("dahi")]),
-    entry(twoDaysAgo, "dinner", 20, 15, [item("palak-paneer"), item("roti", 2)]),
-  ];
-}
+import type { DayPlan, FoodImageKey, MealType, PlannedMeal } from "@/models";
 
 type PlanTemplate = Omit<PlannedMeal, "id">;
 
@@ -150,40 +69,4 @@ export function samplePlanAlternatives(type: MealType, excludeTitle: string): Om
     seen.add(meal.title);
     return true;
   });
-}
-
-export function sampleProgress(now: Date = new Date()): ProgressOverview {
-  const weeklyWeights = [78.4, 78.1, 77.9, 77.5, 77.6, 77.1, 76.8, 76.5];
-  const days = [
-    { calories: 1890, proteinG: 92, carbsG: 230, fatG: 62, waterGoalMet: true },
-    { calories: 2120, proteinG: 101, carbsG: 262, fatG: 72, waterGoalMet: true },
-    { calories: 1960, proteinG: 88, carbsG: 241, fatG: 66, waterGoalMet: false },
-    { calories: 2240, proteinG: 110, carbsG: 270, fatG: 80, waterGoalMet: true },
-    { calories: 1810, proteinG: 84, carbsG: 215, fatG: 60, waterGoalMet: true },
-    { calories: 2050, proteinG: 96, carbsG: 250, fatG: 70, waterGoalMet: false },
-    { calories: 1120, proteinG: 40, carbsG: 155, fatG: 38, waterGoalMet: false },
-  ];
-  const summaries = [
-    { averageCalories: 2090, weightChangeKg: 0.1, daysLogged: 6 },
-    { averageCalories: 2010, weightChangeKg: -0.5, daysLogged: 7 },
-    { averageCalories: 1985, weightChangeKg: -0.3, daysLogged: 6 },
-    { averageCalories: 1884, weightChangeKg: -0.3, daysLogged: 7 },
-  ];
-  return {
-    weights: weeklyWeights.map((weightKg, i) => ({
-      date: toDateKey(addDays(now, -7 * (weeklyWeights.length - 1 - i))),
-      weightKg,
-    })),
-    week: days.map((day, i) => ({
-      ...day,
-      date: toDateKey(addDays(now, -(days.length - 1 - i))),
-      target: SAMPLE_CALORIE_TARGET,
-      mealsLogged: true,
-    })),
-    weeklySummaries: summaries.map((summary, i) => ({
-      ...summary,
-      weekStart: toDateKey(addDays(now, -7 * (summaries.length - i) + 1)),
-    })),
-    loggingStreakDays: 7,
-  };
 }

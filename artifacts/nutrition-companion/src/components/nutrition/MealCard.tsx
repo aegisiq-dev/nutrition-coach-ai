@@ -24,7 +24,7 @@ export function MealCard({ meal, onEdit, onDelete }: MealCardProps) {
   return (
     <Card style={styles.card}>
       <View style={styles.header}>
-        <FoodImage image={meal.items[0]?.image ?? "roti"} label={title} size={72} />
+        <FoodImage image={meal.items.find((item) => item.image)?.image ?? null} label={title} size={72} />
         <View style={styles.flex}>
           <AppText variant="heading" numberOfLines={2}>
             {title}
@@ -40,12 +40,12 @@ export function MealCard({ meal, onEdit, onDelete }: MealCardProps) {
 
       <View style={styles.items}>
         {meal.items.map((item) => (
-          <View key={item.id} style={styles.item}>
+          <View key={item.key} style={styles.item}>
             <AppText variant="label" style={styles.flex} numberOfLines={1}>
               {item.quantity} × {item.name}
               <AppText variant="caption" color="textMuted">
                 {"  "}
-                {item.serving}
+                {item.serving.label}
               </AppText>
             </AppText>
             <AppText variant="caption" color="textMuted">

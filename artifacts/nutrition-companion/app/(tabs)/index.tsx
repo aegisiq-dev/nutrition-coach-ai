@@ -25,11 +25,11 @@ import {
   SectionHeader,
 } from "@/components/ui";
 import { useProfile } from "@/hooks/account";
-import { useDaySummary, useRecentMeals } from "@/hooks/queries";
+import { useDaySummary, useRecentMeals, useWater } from "@/hooks/queries";
 import { formatLongDate, greetingFor, toDateKey } from "@/lib/date";
 import { buildInsights, consumedMacros } from "@/lib/nutrition";
 import { errorMessage } from "@/services/errors";
-import { DAILY_WATER_GLASSES, useHydrationStore } from "@/store/useHydrationStore";
+import { DAILY_WATER_GLASSES } from "@/services/progressService";
 import { spacing } from "@/theme";
 
 export default function HomeScreen() {
@@ -39,8 +39,7 @@ export default function HomeScreen() {
   const name = useProfile().profile.name;
   const day = useDaySummary(dateKey);
   const recent = useRecentMeals(3);
-  const glasses = useHydrationStore((s) => s.glassesByDate[dateKey] ?? 0);
-  const setGlasses = useHydrationStore((s) => s.setGlasses);
+  const water = useWater(dateKey);
 
   const firstName = name.trim().split(/\s+/)[0] || "there";
   const insights = day.summary ? buildInsights(day.summary) : [];
@@ -135,7 +134,12 @@ export default function HomeScreen() {
             <InsightCard key={insight.id} insight={insight} />
           ))}
 
-          <HydrationCard glasses={glasses} goal={DAILY_WATER_GLASSES} onChange={(next) => setGlasses(dateKey, next)} />
+          <HydrationCard glasses={water.glasses} goal={DAILY_WATER_GLASSES} onChange={water.setGlasses} />
+          {water.error ? (
+            <AppText variant="caption" color="danger">
+              {errorMessage(water.error)}
+            </AppText>
+          ) : null}
         </FadeIn>
       )}
     </Screen>

@@ -1,22 +1,13 @@
-import { sampleMealHistory, sampleWeekPlan } from "@/data/sample";
-import type { DayPlan, MealEntry } from "@/models";
+import { sampleWeekPlan } from "@/data/sample";
+import type { DayPlan } from "@/models";
 
 /**
- * The demonstration diary and plan for this app session. Edits made while no
- * backend is configured change these copies only, in memory: they are gone
- * when the app closes and are never sent anywhere.
+ * The demonstration diet plan for this app session. Plans are not saved yet,
+ * so swaps change this copy only, in memory, and are gone when the app closes.
  */
-let meals: MealEntry[] | null = null;
 let plan: DayPlan[] | null = null;
 
 export const sampleSession = {
-  getMeals(): MealEntry[] {
-    meals ??= sampleMealHistory();
-    return meals;
-  },
-  setMeals(next: MealEntry[]) {
-    meals = next;
-  },
   getPlan(): DayPlan[] {
     plan ??= sampleWeekPlan();
     return plan;

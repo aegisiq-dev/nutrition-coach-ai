@@ -10,25 +10,35 @@ interface QuantityStepperProps {
   /** Used in the buttons' screen-reader labels, e.g. "Roti". */
   name: string;
   onChange: (value: number) => void;
-  /** Called instead of going below one. */
-  onRemove: () => void;
+  /** Called instead of going below one; without it the amount simply stops at one. */
+  onRemove?: () => void;
+  max?: number;
 }
 
-export function QuantityStepper({ value, name, onChange, onRemove }: QuantityStepperProps) {
+export function QuantityStepper({ value, name, onChange, onRemove, max = 50 }: QuantityStepperProps) {
   const atMinimum = value <= 1;
+  const removes = atMinimum && onRemove !== undefined;
   return (
     <View style={styles.wrap}>
       <IconButton
-        icon={atMinimum ? "trash-2" : "minus"}
-        label={atMinimum ? `Remove ${name}` : `One less ${name}`}
-        tone={atMinimum ? "danger" : "surface"}
+        icon={removes ? "trash-2" : "minus"}
+        label={removes ? `Remove ${name}` : `One less ${name}`}
+        tone={removes ? "danger" : "surface"}
         size={36}
-        onPress={() => (atMinimum ? onRemove() : onChange(value - 1))}
+        disabled={atMinimum && !removes}
+        onPress={() => (atMinimum ? onRemove?.() : onChange(value - 1))}
       />
       <AppText variant="bodyMedium" style={styles.value} accessibilityLabel={`${value} servings of ${name}`}>
         {value}
       </AppText>
-      <IconButton icon="plus" label={`One more ${name}`} tone="mint" size={36} onPress={() => onChange(value + 1)} />
+      <IconButton
+        icon="plus"
+        label={`One more ${name}`}
+        tone="mint"
+        size={36}
+        disabled={value >= max}
+        onPress={() => onChange(value + 1)}
+      />
     </View>
   );
 }

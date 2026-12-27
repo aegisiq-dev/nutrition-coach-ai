@@ -3,6 +3,7 @@ export { ConversationBar } from "./ConversationBar";
 export { DayHeroCard } from "./DayHeroCard";
 export { FoodImage } from "./FoodImage";
 export { FoodPicker } from "./FoodPicker";
+export { FoodSheet } from "./FoodSheet";
 export { HabitGrid, type HabitRow } from "./HabitGrid";
 export { HydrationCard } from "./HydrationCard";
 export { InsightCard } from "./InsightCard";

@@ -47,11 +47,19 @@ export const mealRecords = {
     done(await db().from("meals").update(changes).eq("id", mealId), "Updating the meal");
   },
 
+  /** The new foods are saved before the old ones are removed, so a failed save never empties the meal. */
   async replaceItems(mealId: string, items: NewMealItem[]): Promise<void> {
-    done(await db().from("meal_items").delete().eq("meal_id", mealId), "Updating the meal's foods");
-    if (items.length === 0) return;
-    const records = items.map((item, position) => ({ ...item, meal_id: mealId, position }));
-    done(await db().from("meal_items").insert(records), "Saving the meal's foods");
+    const old = rows(await db().from("meal_items").select("id").eq("meal_id", mealId), "Updating the meal's foods");
+    if (items.length) {
+      const records = items.map((item, position) => ({ ...item, meal_id: mealId, position }));
+      done(await db().from("meal_items").insert(records), "Saving the meal's foods");
+    }
+    if (old.length) {
+      done(
+        await db().from("meal_items").delete().in("id", old.map((row) => row.id)),
+        "Updating the meal's foods",
+      );
+    }
   },
 
   /** Its foods and photo records go with it. */

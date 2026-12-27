@@ -2,7 +2,7 @@ import { Feather } from "@expo/vector-icons";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { AppText } from "@/components/ui";
-import { formatTime, relativeDayLabel, toDateKey } from "@/lib/date";
+import { formatTime, relativeDayLabel } from "@/lib/date";
 import { formatNumber } from "@/lib/format";
 import { mealMacros } from "@/lib/nutrition";
 import { MEAL_LABELS, type MealEntry } from "@/models";
@@ -24,7 +24,7 @@ interface MealSummaryRowProps {
 /** One-line meal for lists: photo, what it was, when, calories. */
 export function MealSummaryRow({ meal, onPress, divider }: MealSummaryRowProps) {
   const title = mealTitle(meal);
-  const when = `${MEAL_LABELS[meal.type]} · ${relativeDayLabel(toDateKey(new Date(meal.loggedAt)))}, ${formatTime(meal.loggedAt)}`;
+  const when = `${MEAL_LABELS[meal.type]} · ${relativeDayLabel(meal.date)}, ${formatTime(meal.loggedAt)}`;
   const calories = formatNumber(mealMacros(meal).calories);
   return (
     <Pressable
@@ -33,7 +33,7 @@ export function MealSummaryRow({ meal, onPress, divider }: MealSummaryRowProps) 
       accessibilityLabel={`${title}, ${when}, ${calories} kilocalories`}
       style={({ pressed }) => [styles.row, divider && styles.divider, pressed && styles.pressed]}
     >
-      <FoodImage image={meal.items[0]?.image ?? "roti"} label={title} size={52} />
+      <FoodImage image={meal.items.find((item) => item.image)?.image ?? null} label={title} size={52} />
       <View style={styles.text}>
         <AppText variant="bodyMedium" numberOfLines={1}>
           {title}

@@ -2,7 +2,7 @@
 
 Native iOS and Android app built with Expo and React Native: an AI nutrition
 companion for Pakistani and South Asian food. Accounts, onboarding and the profile are live on Lovable Cloud (Postgres, auth
-and one server function). The food diary, plan and progress screens still show
+and one server function), and so are the food catalog, the food diary, water and progress. The diet plan still shows
 labelled demonstration data, and AI features are not connected yet.
 
 ## Run it
@@ -42,11 +42,11 @@ src/
   lib/                  Pure logic: nutrition maths, profile validation and calorie
                         estimate, demo coach, dates, formatting (+ tests)
   services/             Config, Supabase client, API client, data and AI services,
-                        sampleSession (in-memory demo diary and plan)
+                        sampleSession (in-memory demo plan)
                         authService (sign-up, sign-in, reset, delete), profileService
   hooks/                TanStack Query hooks: one per read, one per change;
                         account.ts holds the session listener, account and profile
-  store/                Zustand stores: who is signed in, hydration, coach conversation
+  store/                Zustand stores: who is signed in, coach conversation
   data/sample.ts        Clearly labelled demonstration data
 assets/images/food/     Bundled demonstration food photos
 ```
@@ -98,10 +98,13 @@ backend's allowed redirect URLs so confirmation and reset links open the app.
 ## Data honesty
 
 - Profile, goals, food preferences and consent are the signed-in person's own
-  saved data. The diary, plan and progress are `src/data/sample.ts`, tagged
-  `source: "sample"`, and every screen showing them carries a "Demo data" badge.
-- Adding, editing and deleting meals and swapping planned meals work, but only
-  in memory: they reset when the app closes.
+  saved data, and so are meals, favourite foods, water and weigh-ins.
+- The food catalog (`food_items`, `food_servings`) stores nutrition per 100 g.
+  Every entry is labelled "estimated" until it is replaced from a cited source.
+  All totals use one formula, `portionNutrition` in `src/lib/nutrition.ts`:
+  grams eaten / 100 x the per-100 g value.
+- The diet plan is `src/data/sample.ts`, tagged `source: "sample"`, and carries a
+  "Demo data" badge; swapping planned meals works only in memory.
 - Insights on Home and replies in the coach are arithmetic on the diary and
   plan (`lib/nutrition.ts`, `lib/coach.ts`), not AI output, and are labelled.
 - Food scanning, voice logging, reminders and data export are placeholders that

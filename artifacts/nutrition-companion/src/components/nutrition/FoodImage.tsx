@@ -1,9 +1,10 @@
-import { Image, StyleSheet, type ImageSourcePropType } from "react-native";
+import { Feather } from "@expo/vector-icons";
+import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native";
 
 import type { FoodImageKey } from "@/models";
 import { colors, radius } from "@/theme";
 
-/** Bundled demonstration photos, so they load offline and ship with the app. */
+/** Bundled illustrative photos, so they load offline and ship with the app. */
 const sources: Record<FoodImageKey, ImageSourcePropType> = {
   bhindi: require("../../../assets/images/food/bhindi.jpg"),
   biryani: require("../../../assets/images/food/biryani.jpg"),
@@ -24,20 +25,32 @@ const sources: Record<FoodImageKey, ImageSourcePropType> = {
 };
 
 interface FoodImageProps {
-  image: FoodImageKey;
+  /** Foods without a bundled photo show a plain tile. */
+  image: FoodImageKey | null;
   /** Described for screen readers, e.g. the dish name. */
   label: string;
   size?: number;
 }
 
 export function FoodImage({ image, label, size = 64 }: FoodImageProps) {
+  const shape = { width: size, height: size, borderRadius: size > 80 ? radius.lg : radius.md };
+  if (!image) {
+    return (
+      <View style={[styles.image, styles.empty, shape]} accessibilityElementsHidden importantForAccessibility="no">
+        <Feather name="coffee" size={Math.round(size * 0.4)} color={colors.forestSoft} />
+      </View>
+    );
+  }
   return (
     <Image
       source={sources[image]}
       accessibilityLabel={`Photo of ${label}`}
-      style={[styles.image, { width: size, height: size, borderRadius: size > 80 ? radius.lg : radius.md }]}
+      style={[styles.image, shape]}
     />
   );
 }
 
-const styles = StyleSheet.create({ image: { backgroundColor: colors.surfaceAlt } });
+const styles = StyleSheet.create({
+  image: { backgroundColor: colors.surfaceAlt },
+  empty: { alignItems: "center", justifyContent: "center", backgroundColor: colors.mintSoft },
+});

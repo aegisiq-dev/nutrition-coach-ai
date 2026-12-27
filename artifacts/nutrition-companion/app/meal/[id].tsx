@@ -19,7 +19,7 @@ import {
   StackHeader,
 } from "@/components/ui";
 import { useDeleteMeal, useMeal, useUpdateMeal } from "@/hooks/queries";
-import { formatTime, relativeDayLabel, toDateKey } from "@/lib/date";
+import { formatTime, relativeDayLabel } from "@/lib/date";
 import { formatNumber } from "@/lib/format";
 import { itemsMacros } from "@/lib/nutrition";
 import { MEAL_LABELS, MEAL_TYPES, type FoodItem, type MealType } from "@/models";
@@ -103,7 +103,7 @@ export default function EditMealScreen() {
           <Card tone="mint" style={styles.summary}>
             <View style={styles.summaryTop}>
               <AppText variant="label" color="forestSoft" style={styles.flex}>
-                {relativeDayLabel(toDateKey(new Date(meal.loggedAt)))} · {formatTime(meal.loggedAt)}
+                {relativeDayLabel(meal.date)} · {formatTime(meal.loggedAt)}
               </AppText>
               {data?.source === "sample" ? <SampleDataBadge /> : null}
             </View>
