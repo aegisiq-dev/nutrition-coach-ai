@@ -118,7 +118,9 @@ http
       res.end(html);
     };
 
-    if (url.pathname === "/" && !url.searchParams.has("app")) {
+    // Inside the phone frame the app itself is served, even when it navigates to "/" without the marker.
+    const inFrame = req.headers["sec-fetch-dest"] === "iframe";
+    if (url.pathname === "/" && !url.searchParams.has("app") && !inFrame) {
       return send(isReady() ? framePage() : failed ? failedPage() : waitingPage());
     }
     if (!isReady()) return send(failed ? failedPage() : waitingPage());
