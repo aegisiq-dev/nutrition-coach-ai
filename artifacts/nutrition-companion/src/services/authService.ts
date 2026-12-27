@@ -1,7 +1,7 @@
 import * as Linking from "expo-linking";
 
 import { NotConnectedError } from "./errors";
-import { supabase } from "./supabase";
+import { requireClient } from "./supabase";
 
 export interface AuthUser {
   id: string;
@@ -11,10 +11,7 @@ export interface AuthUser {
 export type AuthEvent = "session" | "passwordRecovery";
 export type SocialProvider = "google" | "apple";
 
-const client = () => {
-  if (!supabase) throw new NotConnectedError("The account service");
-  return supabase;
-};
+const client = () => requireClient("The account service");
 
 /** Plain-language versions of the messages the auth server returns. */
 function friendly(message: string): string {
@@ -96,19 +93,19 @@ export const authService = {
 
   /**
    * On a phone the emailed links open the app with the session in the link
-   * itself; the browser build reads it automatically. Returns true if the link
-   * carried a session.
+   * itself; the browser build reads it automatically. Says whether the link
+   * carried a session, and whether it was a password-reset link.
    */
-  async openSessionLink(url: string): Promise<boolean> {
+  async openSessionLink(url: string): Promise<"none" | "session" | "recovery"> {
     const fragment = url.split("#")[1];
-    if (!fragment) return false;
+    if (!fragment) return "none";
     const params = new URLSearchParams(fragment);
     const access_token = params.get("access_token");
     const refresh_token = params.get("refresh_token");
-    if (!access_token || !refresh_token) return false;
+    if (!access_token || !refresh_token) return "none";
     const { error } = await client().auth.setSession({ access_token, refresh_token });
     fail(error);
-    return true;
+    return params.get("type") === "recovery" ? "recovery" : "session";
   },
 
   /** Deletes the account and everything saved with it, on the server, then clears the local session. */

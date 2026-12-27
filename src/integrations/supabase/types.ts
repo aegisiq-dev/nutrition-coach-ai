@@ -14,6 +14,313 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_conversations: {
+        Row: {
+          created_at: string
+          id: string
+          last_message_at: string
+          title: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          last_message_at?: string
+          title?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          last_message_at?: string
+          title?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_conversations_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_messages: {
+        Row: {
+          content: string
+          conversation_id: string
+          created_at: string
+          id: string
+          metadata: NonNullable<Json>
+          role: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          content: string
+          conversation_id: string
+          created_at?: string
+          id?: string
+          metadata?: NonNullable<Json>
+          role: string
+          updated_at?: string
+        }
+        Update: {
+          content?: string
+          conversation_id?: string
+          created_at?: string
+          id?: string
+          metadata?: NonNullable<Json>
+          role?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_messages_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "ai_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      coaching_insights: {
+        Row: {
+          body: string
+          created_at: string
+          dismissed_at: string | null
+          id: string
+          insight_date: string
+          is_read: boolean
+          kind: string
+          source: string
+          title: string
+          tone: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          dismissed_at?: string | null
+          id?: string
+          insight_date: string
+          is_read?: boolean
+          kind?: string
+          source?: string
+          title: string
+          tone?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          dismissed_at?: string | null
+          id?: string
+          insight_date?: string
+          is_read?: boolean
+          kind?: string
+          source?: string
+          title?: string
+          tone?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "coaching_insights_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      daily_progress: {
+        Row: {
+          calorie_target_kcal: number | null
+          created_at: string
+          id: string
+          note: string | null
+          progress_date: string
+          sleep_hours: number | null
+          steps: number | null
+          updated_at: string
+          user_id: string
+          water_ml: number
+        }
+        ComputedFields: never
+        Insert: {
+          calorie_target_kcal?: number | null
+          created_at?: string
+          id?: string
+          note?: string | null
+          progress_date: string
+          sleep_hours?: number | null
+          steps?: number | null
+          updated_at?: string
+          user_id: string
+          water_ml?: number
+        }
+        Update: {
+          calorie_target_kcal?: number | null
+          created_at?: string
+          id?: string
+          note?: string | null
+          progress_date?: string
+          sleep_hours?: number | null
+          steps?: number | null
+          updated_at?: string
+          user_id?: string
+          water_ml?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "daily_progress_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      diet_plan_meals: {
+        Row: {
+          calories_kcal: number
+          carbs_g: number
+          created_at: string
+          fat_g: number
+          food_item_id: string | null
+          id: string
+          image_key: string | null
+          meal_type: string
+          plan_date: string
+          plan_id: string
+          portion_description: string
+          position: number
+          protein_g: number
+          reason: string | null
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          calories_kcal: number
+          carbs_g: number
+          created_at?: string
+          fat_g: number
+          food_item_id?: string | null
+          id?: string
+          image_key?: string | null
+          meal_type: string
+          plan_date: string
+          plan_id: string
+          portion_description: string
+          position?: number
+          protein_g: number
+          reason?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          calories_kcal?: number
+          carbs_g?: number
+          created_at?: string
+          fat_g?: number
+          food_item_id?: string | null
+          id?: string
+          image_key?: string | null
+          meal_type?: string
+          plan_date?: string
+          plan_id?: string
+          portion_description?: string
+          position?: number
+          protein_g?: number
+          reason?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "diet_plan_meals_food_item_id_fkey"
+            columns: ["food_item_id"]
+            isOneToOne: false
+            referencedRelation: "food_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diet_plan_meals_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "diet_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      diet_plans: {
+        Row: {
+          carbs_target_g: number | null
+          created_at: string
+          daily_calories_kcal: number
+          end_date: string
+          fat_target_g: number | null
+          id: string
+          protein_target_g: number | null
+          source: string
+          start_date: string
+          status: string
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          carbs_target_g?: number | null
+          created_at?: string
+          daily_calories_kcal: number
+          end_date: string
+          fat_target_g?: number | null
+          id?: string
+          protein_target_g?: number | null
+          source?: string
+          start_date: string
+          status?: string
+          title?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          carbs_target_g?: number | null
+          created_at?: string
+          daily_calories_kcal?: number
+          end_date?: string
+          fat_target_g?: number | null
+          id?: string
+          protein_target_g?: number | null
+          source?: string
+          start_date?: string
+          status?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "diet_plans_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       dietary_preferences: {
         Row: {
           allergies: string[]
@@ -63,6 +370,231 @@ export type Database = {
             foreignKeyName: "dietary_preferences_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      food_items: {
+        Row: {
+          calories_kcal: number
+          carbs_g: number
+          category: string | null
+          created_at: string
+          data_source: string
+          fat_g: number
+          fiber_g: number | null
+          id: string
+          image_key: string | null
+          is_active: boolean
+          is_vegetarian: boolean
+          name: string
+          name_ur: string | null
+          protein_g: number
+          serving_description: string
+          serving_size_g: number | null
+          sodium_mg: number | null
+          sugar_g: number | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          calories_kcal: number
+          carbs_g: number
+          category?: string | null
+          created_at?: string
+          data_source: string
+          fat_g: number
+          fiber_g?: number | null
+          id?: string
+          image_key?: string | null
+          is_active?: boolean
+          is_vegetarian?: boolean
+          name: string
+          name_ur?: string | null
+          protein_g: number
+          serving_description: string
+          serving_size_g?: number | null
+          sodium_mg?: number | null
+          sugar_g?: number | null
+          updated_at?: string
+        }
+        Update: {
+          calories_kcal?: number
+          carbs_g?: number
+          category?: string | null
+          created_at?: string
+          data_source?: string
+          fat_g?: number
+          fiber_g?: number | null
+          id?: string
+          image_key?: string | null
+          is_active?: boolean
+          is_vegetarian?: boolean
+          name?: string
+          name_ur?: string | null
+          protein_g?: number
+          serving_description?: string
+          serving_size_g?: number | null
+          sodium_mg?: number | null
+          sugar_g?: number | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      meal_items: {
+        Row: {
+          calories_kcal: number
+          carbs_g: number
+          created_at: string
+          fat_g: number
+          food_item_id: string | null
+          id: string
+          meal_id: string
+          name: string
+          position: number
+          protein_g: number
+          quantity: number
+          serving_description: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          calories_kcal: number
+          carbs_g: number
+          created_at?: string
+          fat_g: number
+          food_item_id?: string | null
+          id?: string
+          meal_id: string
+          name: string
+          position?: number
+          protein_g: number
+          quantity?: number
+          serving_description: string
+          updated_at?: string
+        }
+        Update: {
+          calories_kcal?: number
+          carbs_g?: number
+          created_at?: string
+          fat_g?: number
+          food_item_id?: string | null
+          id?: string
+          meal_id?: string
+          name?: string
+          position?: number
+          protein_g?: number
+          quantity?: number
+          serving_description?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meal_items_food_item_id_fkey"
+            columns: ["food_item_id"]
+            isOneToOne: false
+            referencedRelation: "food_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meal_items_meal_id_fkey"
+            columns: ["meal_id"]
+            isOneToOne: false
+            referencedRelation: "meals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      meal_photos: {
+        Row: {
+          analysis: Json | null
+          analysis_status: string
+          created_at: string
+          id: string
+          meal_id: string | null
+          storage_path: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          analysis?: Json | null
+          analysis_status?: string
+          created_at?: string
+          id?: string
+          meal_id?: string | null
+          storage_path: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          analysis?: Json | null
+          analysis_status?: string
+          created_at?: string
+          id?: string
+          meal_id?: string | null
+          storage_path?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meal_photos_meal_id_fkey"
+            columns: ["meal_id"]
+            isOneToOne: false
+            referencedRelation: "meals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meal_photos_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      meals: {
+        Row: {
+          created_at: string
+          eaten_at: string
+          id: string
+          local_date: string
+          meal_type: string
+          note: string | null
+          source: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          eaten_at?: string
+          id?: string
+          local_date: string
+          meal_type: string
+          note?: string | null
+          source?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          eaten_at?: string
+          id?: string
+          local_date?: string
+          meal_type?: string
+          note?: string | null
+          source?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meals_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
@@ -219,15 +751,105 @@ export type Database = {
           },
         ]
       }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      weight_history: {
+        Row: {
+          created_at: string
+          id: string
+          measured_on: string
+          note: string | null
+          updated_at: string
+          user_id: string
+          weight_kg: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          measured_on: string
+          note?: string | null
+          updated_at?: string
+          user_id: string
+          weight_kg: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          measured_on?: string
+          note?: string | null
+          updated_at?: string
+          user_id?: string
+          weight_kg?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "weight_history_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
-      [_ in never]: never
+      daily_nutrition_totals: {
+        Row: {
+          calories_kcal: number | null
+          carbs_g: number | null
+          fat_g: number | null
+          local_date: string | null
+          meals_logged: number | null
+          protein_g: number | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "meals_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin" | "user"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -354,6 +976,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "user"],
+    },
   },
 } as const

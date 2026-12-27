@@ -1,8 +1,8 @@
 import { EMPTY_ACCOUNT_FIELDS } from "@/lib/profile";
 import type { Account, AccountChanges, AccountFields } from "@/models";
 
-import { NotConnectedError } from "./errors";
-import { supabase } from "./supabase";
+import type { TablesInsert, TablesUpdate } from "./database.types";
+import { requireClient } from "./supabase";
 
 const HEALTH_CONSENT = "health_data";
 
@@ -42,10 +42,7 @@ const DIET_COLUMNS: Mapping = {
   dislikedFoods: "disliked_foods",
 };
 
-const client = () => {
-  if (!supabase) throw new NotConnectedError("Your profile");
-  return supabase;
-};
+const client = () => requireClient("Your profile");
 
 const check = (error: { message: string } | null, what: string) => {
   if (error) throw new Error(`${what} couldn't be saved. ${error.message}`);
@@ -128,7 +125,7 @@ export const profileService = {
 
     const goalRow = toRow(changes, GOAL_COLUMNS);
     if (goalRow) {
-      const { error } = await db.from("user_goals").upsert({ user_id: userId, ...goalRow }, { onConflict: "user_id" });
+      const { error } = await db.from("user_goals").upsert({ user_id: userId, ...goalRow } as TablesInsert<"user_goals">, { onConflict: "user_id" });
       check(error, "Your goals");
     }
 
@@ -136,17 +133,17 @@ export const profileService = {
     if (dietRow) {
       const { error } = await db
         .from("dietary_preferences")
-        .upsert({ user_id: userId, ...dietRow }, { onConflict: "user_id" });
+        .upsert({ user_id: userId, ...dietRow } as TablesInsert<"dietary_preferences">, { onConflict: "user_id" });
       check(error, "Your food preferences");
     }
 
     // The profile goes last, so onboarding is only marked finished once everything else is saved.
-    const profileRow = toRow(changes, PROFILE_COLUMNS) ?? {};
+    const profileRow: Row = toRow(changes, PROFILE_COLUMNS) ?? {};
     if (changes.healthConsent === false) profileRow.health_conditions = [];
     if (changes.onboardingStep !== undefined) profileRow.onboarding_step = changes.onboardingStep;
     if (changes.onboardingComplete) profileRow.onboarding_completed_at = new Date().toISOString();
     if (Object.keys(profileRow).length > 0) {
-      const { error } = await db.from("profiles").update(profileRow).eq("id", userId);
+      const { error } = await db.from("profiles").update(profileRow as TablesUpdate<"profiles">).eq("id", userId);
       check(error, "Your profile");
     }
   },

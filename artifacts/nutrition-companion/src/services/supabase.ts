@@ -5,6 +5,8 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { Platform } from "react-native";
 
 import { config, isSupabaseConfigured } from "./config";
+import { NotConnectedError } from "./errors";
+import type { Database } from "./database.types";
 
 /**
  * Publishable keys ("sb_publishable_…") are not JWTs, so they go in the
@@ -28,8 +30,14 @@ function backendFetch(key: string): typeof fetch {
  * are set, so callers must handle the "not connected" case explicitly.
  * Sessions are kept in AsyncStorage, so people stay signed in between launches.
  */
-export const supabase: SupabaseClient | null = isSupabaseConfigured
-  ? createClient(config.supabaseUrl!, config.supabaseAnonKey!, {
+/** A connected, typed client, or a clear error when the backend address is missing. */
+export function requireClient(what: string): SupabaseClient<Database> {
+  if (!supabase) throw new NotConnectedError(what);
+  return supabase;
+}
+
+export const supabase: SupabaseClient<Database> | null = isSupabaseConfigured
+  ? createClient<Database>(config.supabaseUrl!, config.supabaseAnonKey!, {
       global: { fetch: backendFetch(config.supabaseAnonKey!) },
       auth: {
         storage: AsyncStorage,

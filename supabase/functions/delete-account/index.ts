@@ -1,5 +1,5 @@
-// Permanently deletes the signed-in person's account. Their profile, goals,
-// dietary preferences and consents go with it (ON DELETE CASCADE).
+// Permanently deletes the signed-in person's account. Their meal photo files
+// are removed first; every table row they own goes with the account (ON DELETE CASCADE).
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3";
@@ -26,6 +26,22 @@ Deno.serve(async (req) => {
   // The caller is whoever the token belongs to; no user id is accepted from the request.
   const { data, error } = await admin.auth.getUser(token);
   if (error || !data.user) return json(401, { error: "Your session has expired. Sign in again." });
+
+  // Files are not covered by the cascade. Only the caller's own folder is touched.
+  const bucket = admin.storage.from("meal-photos");
+  for (;;) {
+    const { data: files, error: listError } = await bucket.list(data.user.id, { limit: 1000 });
+    if (listError) {
+      console.error("delete-account could not list photos", listError.message);
+      return json(500, { error: "The account could not be deleted. Try again." });
+    }
+    if (!files || files.length === 0) break;
+    const { error: removeError } = await bucket.remove(files.map((file) => `${data.user.id}/${file.name}`));
+    if (removeError) {
+      console.error("delete-account could not remove photos", removeError.message);
+      return json(500, { error: "The account could not be deleted. Try again." });
+    }
+  }
 
   const { error: deleteError } = await admin.auth.admin.deleteUser(data.user.id);
   if (deleteError) {

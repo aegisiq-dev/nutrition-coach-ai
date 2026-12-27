@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { AuthHeader } from "@/components/auth";
 import { Button, LoadingState, Notice, Screen, TextField } from "@/components/ui";
@@ -13,6 +13,12 @@ export default function ResetPasswordScreen() {
   const router = useRouter();
   const status = useAuthStore((s) => s.status);
   const update = useUpdatePassword();
+  const setRecovering = useAuthStore((s) => s.setRecovering);
+
+  // The reset is over once the password is saved or the person signs out.
+  useEffect(() => {
+    if (update.isSuccess || status === "signedOut") setRecovering(false);
+  }, [update.isSuccess, status, setRecovering]);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [submitted, setSubmitted] = useState(false);

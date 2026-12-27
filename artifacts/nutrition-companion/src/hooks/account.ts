@@ -15,6 +15,7 @@ export const accountKey = (userId: string | undefined) => ["account", userId ?? 
 /** Keeps the auth store in step with the real session. Mount once, at the root. */
 export function useAuthListener() {
   const setUser = useAuthStore((s) => s.setUser);
+  const setRecovering = useAuthStore((s) => s.setRecovering);
   const client = useQueryClient();
   const url = Linking.useURL();
 
@@ -25,21 +26,25 @@ export function useAuthListener() {
       .currentUser()
       .then((user) => active && setUser(user))
       .catch(() => active && setUser(null));
-    const unsubscribe = authService.onChange((user) => {
+    const unsubscribe = authService.onChange((user, event) => {
       setUser(user);
+      if (event === "passwordRecovery") setRecovering(true);
       if (!user) client.removeQueries({ queryKey: ["account"] });
     });
     return () => {
       active = false;
       unsubscribe();
     };
-  }, [setUser, client]);
+  }, [setUser, setRecovering, client]);
 
   // Phones receive confirmation and reset links as app links; the browser build reads them itself.
   useEffect(() => {
     if (Platform.OS === "web" || !url || !isSupabaseConfigured) return;
-    authService.openSessionLink(url).catch(() => {});
-  }, [url]);
+    authService
+      .openSessionLink(url)
+      .then((kind) => kind === "recovery" && setRecovering(true))
+      .catch(() => {});
+  }, [url, setRecovering]);
 }
 
 /** The signed-in person's saved record. */

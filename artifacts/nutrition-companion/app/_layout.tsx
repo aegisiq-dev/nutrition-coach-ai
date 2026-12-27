@@ -2,7 +2,7 @@ import { Fraunces_400Regular, Fraunces_600SemiBold } from "@expo-google-fonts/fr
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from "@expo-google-fonts/inter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useFonts } from "expo-font";
-import { Stack } from "expo-router";
+import { Stack, usePathname, useRouter } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
@@ -34,6 +34,15 @@ function RootNavigator() {
   const account = useAccount();
   const signOut = useSignOut();
   const signedIn = status === "signedIn";
+  const recovering = useAuthStore((s) => s.recovering);
+  const router = useRouter();
+  const pathname = usePathname();
+  const stackShown = isSupabaseConfigured && status !== "loading" && (!signedIn || !!account.data);
+
+  // A reset link signs the person in; once the screens are back, take them to choose the new password.
+  useEffect(() => {
+    if (recovering && signedIn && stackShown && pathname !== "/reset-password") router.replace("/reset-password");
+  }, [recovering, signedIn, stackShown, pathname, router]);
 
   if (!isSupabaseConfigured) {
     return (
