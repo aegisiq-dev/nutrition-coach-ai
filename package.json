@@ -9,6 +9,7 @@
     "typecheck:libs": "tsc --build",
     "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck",
     "dev": "node scripts/lovable-preview.mjs",
+    "dev:mobile": "pnpm --filter @workspace/nutrition-companion dev",
     "dev:app": "pnpm --filter @workspace/sehatai-coach dev",
     "dev:api": "pnpm --filter @workspace/api-server dev"
   },

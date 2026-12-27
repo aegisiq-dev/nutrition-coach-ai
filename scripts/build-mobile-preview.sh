@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Builds a web export of artifacts/nutrition-companion for the Lovable preview.
+# Metro cannot follow this sandbox's symlinked node_modules, so the app is
+# copied to /tmp, installed there with a flat node_modules, and exported.
+set -euo pipefail
+
+SRC="$(cd "$(dirname "$0")/.." && pwd)/artifacts/nutrition-companion"
+WORK=/tmp/nc-build
+OUT=/tmp/nc-web
+
+mkdir -p "$WORK"
+# Refresh sources without touching the installed node_modules.
+find "$WORK" -mindepth 1 -maxdepth 1 ! -name node_modules ! -name bun.lock -exec rm -rf {} +
+tar -C "$SRC" --exclude=node_modules --exclude=dist --exclude=.expo -cf - . | tar -xf - -C "$WORK"
+
+cd "$WORK"
+if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then
+  bun install --linker=hoisted
+  touch node_modules
+fi
+
+rm -rf "$OUT.next"
+CI=1 EXPO_NO_TELEMETRY=1 ./node_modules/.bin/expo export --platform web --output-dir "$OUT.next"
+rm -rf "$OUT"
+mv "$OUT.next" "$OUT"
